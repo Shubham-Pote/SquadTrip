@@ -1,0 +1,167 @@
+/* Editorial Trail design tokens. Every colour, font, space, radius, shadow and motion value lives here. */
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --canvas: #fbf8f2;
+  --surface: #ffffff;
+  --surface-sunk: #f5efe3;
+  --surface-sunk-strong: #ede4d4;
+  --line: #e4dac9;
+  --line-strong: #cdbea8;
+
+  /* Ink */
+  --ink: #14261f;
+  --ink-soft: #2f473d;
+  --muted: #5c6f65;
+
+  /* Brand and status colours */
+  --pine: #1f5d4f;
+  --pine-hover: #174a3f;
+  --pine-active: #113b32;
+  --pine-tint: #e4f0ec;
+  --pine-border: #b7d7cf;
+  --ember: #a94a28;
+  --ember-bright: #c25a34;
+  --ember-tint: #f9e9e0;
+  --ember-border: #ebc4b2;
+  --sky: #245a88;
+  --sky-tint: #eaf2f9;
+  --sky-border: #c5daec;
+  --ochre: #8f5b12;
+  --ochre-tint: #fbf0da;
+  --ochre-border: #ebd2a4;
+  --plum: #5e4b85;
+  --plum-tint: #eee9f7;
+  --plum-border: #d0c5e6;
+  --success: #1f6b4b;
+  --success-tint: #e5f3ec;
+  --success-border: #b7dcc9;
+  --danger: #a1362c;
+  --danger-strong: #862a22;
+  --danger-tint: #fbeae7;
+  --danger-border: #edc2bc;
+  --historical-tint: #eef1ef;
+  --historical-border: #cfdad4;
+  --focus-ring: rgba(31, 93, 79, 0.28);
+
+  /* Decorative, overlay and surface helpers */
+  --hero-start: #163b31;
+  --hero-end: #1f5d4f;
+  --on-dark: #fbf8f2;
+  --on-dark-muted: rgba(251, 248, 242, 0.84);
+  --on-dark-line: rgba(251, 248, 242, 0.18);
+  --on-dark-tint: rgba(228, 240, 236, 0.16);
+  --on-cover: #ffffff;
+  --cover-scrim: rgba(13, 29, 24, 0.44);
+  --hero-sun: rgba(194, 90, 52, 0.55);
+  --hero-glow: rgba(76, 138, 119, 0.35);
+  --backdrop: rgba(20, 38, 31, 0.48);
+  --highlight-inset: rgba(255, 255, 255, 0.7);
+  --skeleton-base: #efe7da;
+  --skeleton-shine: #f9f4ec;
+  --progress-track: #e9e1d3;
+  --disabled-opacity: 0.56;
+
+  /* Destination cover gradients */
+  --gradient-mussoorie: linear-gradient(135deg, #1f5d4f 0%, #4c8a77 100%);
+  --gradient-rishikesh: linear-gradient(135deg, #245a88 0%, #4f9c98 100%);
+  --gradient-jaipur: linear-gradient(135deg, #a94a28 0%, #d8976a 100%);
+  --gradient-manali: linear-gradient(135deg, #3d5a73 0%, #88a9bf 100%);
+  --gradient-goa: linear-gradient(150deg, #b2532f 0%, #3b7a8a 100%);
+  --gradient-hero: linear-gradient(150deg, var(--hero-start) 0%, var(--hero-end) 100%);
+  --gradient-ticket: linear-gradient(140deg, #1f5d4f 0%, #4c8a77 100%);
+
+  /* Typography */
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --font-ui: 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --text-display: 44px;
+  --leading-display: 1.08;
+  --text-display-mobile: 36px;
+  --leading-display-mobile: 1.12;
+  --text-h1: 34px;
+  --leading-h1: 1.15;
+  --text-h1-mobile: 28px;
+  --leading-h1-mobile: 1.2;
+  --text-h2: 24px;
+  --leading-h2: 1.25;
+  --text-h3: 18px;
+  --leading-h3: 1.3;
+  --text-h4: 15px;
+  --leading-h4: 1.35;
+  --text-body: 15px;
+  --leading-body: 1.55;
+  --text-small: 13px;
+  --leading-small: 1.5;
+  --text-caption: 12px;
+  --leading-caption: 1.4;
+  --tracking-caption: 0.08em;
+  --text-price-lg: 30px;
+  --text-price-lg-mobile: 26px;
+  --leading-price: 1.1;
+  --text-price-md: 22px;
+  --leading-price-md: 1.15;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Spacing and layout */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-section: 32px;
+  --space-card: 24px;
+  --gap-grid: 20px;
+  --page-gutter: 24px;
+  --content-max: 1200px;
+  --content-inner-max: 1120px;
+  --narrow-max: 760px;
+  --control-h: 44px;
+  --control-h-sm: 36px;
+  --icon-btn: 40px;
+  --chip-min-h: 32px;
+
+  /* Shape */
+  --radius-control: 12px;
+  --radius-subpanel: 14px;
+  --radius-card: 20px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-inset: inset 0 1px 0 var(--highlight-inset);
+  --shadow-popover: 0 16px 40px rgba(20, 38, 31, 0.16);
+  --shadow-sticky: 0 -8px 24px rgba(20, 38, 31, 0.08);
+
+  /* Motion */
+  --motion-fast: 120ms ease-out;
+  --motion-base: 180ms ease-out;
+  --motion-enter: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Layers */
+  --z-topbar: 20;
+  --z-sticky-action: 30;
+  --z-dialog: 50;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --space-section: 24px;
+    --space-card: 16px;
+    --gap-grid: 14px;
+    --page-gutter: 16px;
+    --text-display: var(--text-display-mobile);
+    --leading-display: var(--leading-display-mobile);
+    --text-h1: var(--text-h1-mobile);
+    --leading-h1: var(--leading-h1-mobile);
+    --text-price-lg: var(--text-price-lg-mobile);
+  }
+}
