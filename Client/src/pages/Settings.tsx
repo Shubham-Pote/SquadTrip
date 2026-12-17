@@ -1,7 +1,36 @@
 import { useState, type FormEvent } from 'react';
-import { ErrorNote, LoadingBlock, SuccessNote } from '../components/ui';
+import { EyeOff, Info, LogOut, Sparkles, Wallet } from 'lucide-react';
+import { PageHeader } from '../components/PageHeader';
+import {
+  Avatar,
+  Button,
+  Card,
+  ErrorNote,
+  Field,
+  LoadingBlock,
+  SuccessNote,
+} from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { api, errorText } from '../lib/api';
+
+const ABOUT_ITEMS = [
+  {
+    icon: Info,
+    text: 'Local-first v1: React client + Hono API on Bun with a JSON-file store and a dev JWT shim.',
+  },
+  {
+    icon: Sparkles,
+    text: 'All prices, routes and weather disruptions are fictional seeded samples. No bookings or payments.',
+  },
+  {
+    icon: EyeOff,
+    text: 'Preview requests never write: repairs, dates and weather simulations are read-only until a member saves, leaves or the organiser proposes.',
+  },
+  {
+    icon: Wallet,
+    text: 'Money is stored as integer paise; rupees appear only on screen. Private answers and personal journeys never enter shared room responses or logs.',
+  },
+];
 
 export default function Settings() {
   const { user, loading, signOut, updateUserName } = useAuth();
@@ -10,7 +39,13 @@ export default function Settings() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
 
-  if (loading && !user) return <LoadingBlock label="Loading your profile…" />;
+  if (loading && !user) {
+    return (
+      <div className="page-center">
+        <LoadingBlock label="Loading your profile…" />
+      </div>
+    );
+  }
   if (!user) return null;
 
   const save = async (event: FormEvent) => {
@@ -40,18 +75,20 @@ export default function Settings() {
   };
 
   return (
-    <div className="narrow stack-lg">
-      <div>
-        <h1>Settings</h1>
-        <p className="muted">Your local dev profile and session for this tab.</p>
-      </div>
+    <div className="narrow stack-lg settings-page">
+      <PageHeader
+        eyebrow="Account"
+        title="Settings"
+        meta="Your local dev profile and session for this tab."
+      />
 
-      <section className="card">
+      <Card className="settings-card">
+        <h2>Profile</h2>
         <div className="profile-row">
-          <span className="avatar big" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
+          <Avatar name={user.name} size="xl" />
           <div>
-            <h2>{user.name}</h2>
-            <p className="muted small">
+            <h3 className="profile-name">{user.name}</h3>
+            <p className="muted small profile-meta">
               Dev shim account · userId <code>{user.userId}</code> · scope <code>squadtrip/api</code>
             </p>
           </div>
@@ -59,8 +96,7 @@ export default function Settings() {
         <form className="stack" onSubmit={save}>
           <SuccessNote>{saved}</SuccessNote>
           <ErrorNote>{error}</ErrorNote>
-          <label className="field">
-            <span>Display name</span>
+          <Field label="Display name" hint="Shown to other members in rooms and activity.">
             <input
               type="text"
               value={name}
@@ -70,40 +106,47 @@ export default function Settings() {
                 setSaved('');
               }}
             />
-          </label>
+          </Field>
           <div className="button-row">
-            <button type="submit" className="btn primary" disabled={saving}>
-              {saving ? 'Saving…' : 'Save profile'}
-            </button>
+            <Button type="submit" variant="primary" loading={saving} loadingLabel="Saving…">
+              Save profile
+            </Button>
           </div>
           <p className="fine-print">
             Dev shim only — every account's name is stored locally. Real Cognito profiles replace this at deploy.
           </p>
         </form>
-      </section>
+      </Card>
 
-      <section className="card">
-        <h2>Session &amp; privacy</h2>
+      <Card className="settings-card">
+        <h2>Session and privacy</h2>
         <p className="small muted">
           Your token lives in this tab's session storage, so two tabs can act as two accounts. Signing out clears the
           token, cached name and any pending invite secret, then reloads a clean sign-in page.
         </p>
         <div className="button-row">
-          <button type="button" className="btn danger" onClick={signOut}>
-            Sign out &amp; clear this tab
-          </button>
+          <Button variant="danger" icon={LogOut} onClick={signOut}>
+            Sign out and clear this tab
+          </Button>
         </div>
-      </section>
+      </Card>
 
-      <section className="card">
+      <Card className="settings-card">
         <h2>About this build</h2>
-        <ul className="small muted plain-list">
-          <li>Local-first v1: React client + Hono API on Bun with a JSON-file store and a dev JWT shim.</li>
-          <li>All prices, routes and weather disruptions are fictional seeded samples. No bookings or payments.</li>
-          <li>Preview requests never write: repairs, dates and weather simulations are read-only until a member saves, leaves or the organiser proposes.</li>
-          <li>Money is stored as integer paise; rupees appear only on screen. Private answers and personal journeys never enter shared room responses or logs.</li>
+        <ul className="about-list">
+          {ABOUT_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.text}>
+                <span className="about-icon" aria-hidden="true">
+                  <Icon size={18} strokeWidth={1.75} />
+                </span>
+                <span className="small muted">{item.text}</span>
+              </li>
+            );
+          })}
         </ul>
-      </section>
+      </Card>
     </div>
   );
 }

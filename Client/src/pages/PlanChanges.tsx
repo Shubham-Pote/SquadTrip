@@ -1,16 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, History, Pencil, RefreshCw, RouteOff, TriangleAlert } from 'lucide-react';
 import type { PreviewResponse, RoomMeView, RoomView } from '../../../Shared/types';
-import { PACKAGES } from '../../../Data/packages';
 import { CandidateCard } from '../components/CandidateCard';
-import { ErrorNote, InfoNote, LoadingBlock, StatusBadge } from '../components/ui';
+import { JourneyRail } from '../components/JourneyRail';
+import { PageHeader } from '../components/PageHeader';
+import { PrivateShareCard } from '../components/PrivateShareCard';
+import { BaselineVsRepair, ChangeDiff } from '../components/RepairDiff';
+import { SimulationPanel } from '../components/SimulationPanel';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorNote,
+  InfoNote,
+  LoadingBlock,
+  Note,
+  StatusBadge,
+  ToneBadge,
+} from '../components/ui';
 import { api, ApiError, errorText, isNotFound } from '../lib/api';
-import { formatDateRange, formatDateTime, formatPaise } from '../lib/format';
+import { formatDateRange, formatDateTime } from '../lib/format';
 import { fetchRoomAndMe } from '../lib/roomData';
-
-function highlightChange(label: string): boolean {
-  return /earlier return|later return|cheaper route|different stay/i.test(label);
-}
 
 export default function PlanChanges() {
   const { roomId = '' } = useParams();
@@ -25,9 +36,6 @@ export default function PlanChanges() {
   const [simError, setSimError] = useState('');
   const [simLoading, setSimLoading] = useState(false);
   const [proposing, setProposing] = useState(false);
-  const [dateStart, setDateStart] = useState('');
-  const [dateEnd, setDateEnd] = useState('');
-  const [weatherDest, setWeatherDest] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -98,26 +106,6 @@ export default function PlanChanges() {
     }
   };
 
-  const simulateWeather = () => {
-    if (!weatherDest) {
-      setSimError('Choose a destination to simulate a weather disruption.');
-      return;
-    }
-    void runPreview('weather', { weather: { destinationId: weatherDest, severity: 'disruption' } });
-  };
-
-  const simulateDates = () => {
-    if (!dateStart || !dateEnd) {
-      setSimError('Enter both a start date and an end date.');
-      return;
-    }
-    if (dateEnd <= dateStart) {
-      setSimError('The end date must be after the start date.');
-      return;
-    }
-    void runPreview('dates', { dateWindow: { start: dateStart, end: dateEnd } });
-  };
-
   const proposeRepair = async () => {
     if (!room || !preview || !preview.repair?.proposed || !room.isOrganiser) return;
     setProposing(true);
@@ -140,17 +128,23 @@ export default function PlanChanges() {
     }
   };
 
-  if (loading && !room) return <LoadingBlock label="Checking what changed…" />;
+  if (loading && !room) {
+    return (
+      <div className="page-center">
+        <LoadingBlock label="Checking what changed…" />
+      </div>
+    );
+  }
   if (pageError) {
     return (
-      <div className="narrow">
-        <div className="card">
+      <div className="narrow stack">
+        <Card>
           <h2>{pageError.notFound ? 'Trip unavailable' : 'Could not load changes'}</h2>
           <ErrorNote>{pageError.message}</ErrorNote>
-          <Link className="btn subtle" to="/">
+          <Button variant="subtle" to="/">
             Back to My trips
-          </Link>
-        </div>
+          </Button>
+        </Card>
       </div>
     );
   }
@@ -169,6 +163,7 @@ export default function PlanChanges() {
   const repricedPrevious = preview?.caller.repricedPrevious;
   const previousEstimate = preview?.caller.previous ?? me?.previous ?? (me?.agreement && me.preference ? me.agreement : null);
   const proposedEstimate = proposed?.callerEstimate ?? null;
+  const organiserName = room.members.find((member) => member.isOrganiser)?.name ?? 'the organiser';
   const simLabel =
     activeLabel === 'weather'
       ? 'weather disruption simulation'
@@ -181,46 +176,55 @@ export default function PlanChanges() {
             : '';
 
   return (
-    <div className="stack-lg">
-      <div className="page-head">
-        <div>
-          <Link className="back-link" to={`/rooms/${room.roomId}`}>
-            ← {room.name}
-          </Link>
-          <div className="title-row">
-            <h1>Plan changes &amp; repair</h1>
-            <StatusBadge status={room.status} />
-          </div>
-          <p className="muted">
-            {room.name} · {formatDateRange(room.startDate, room.endDate)} · revision {room.revision}
-          </p>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn subtle" onClick={() => void load()} disabled={loading}>
-            {loading ? 'Refreshing…' : 'Refresh'}
-          </button>
-        </div>
-      </div>
+    <div className="stack-lg changes-page">
+      <PageHeader
+        back={{ to: `/rooms/${room.roomId}`, label: room.name }}
+        title="Plan changes & repair"
+        badge={<StatusBadge status={room.status} />}
+        meta={
+          <>
+            {room.name} · {formatDateRange(room.startDate, room.endDate)} · Revision {room.revision}
+          </>
+        }
+        actions={
+          <Button
+            variant="subtle"
+            size="sm"
+            icon={RefreshCw}
+            onClick={() => void load()}
+            loading={loading}
+            loadingLabel="Refreshing…"
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-      <InfoNote>
+      <JourneyRail status={room.status} hasHistory={room.history.length > 0} />
+
+      <Note variant="info">
         Previews never change the trip. Repairs keep commitments where possible and never show another traveller's
         budget or private limits.
-      </InfoNote>
+      </Note>
       <ErrorNote>{actionError}</ErrorNote>
 
       {isReview ? (
-        <section className="card status-banner status-card-review">
-          <div className="status-banner-top">
-            <h2>Needs review</h2>
+        <Card className="status-banner tone-danger">
+          <div className="status-banner-main">
+            <span className="status-icon" aria-hidden="true">
+              <TriangleAlert size={22} strokeWidth={1.75} />
+            </span>
+            <div className="status-banner-text">
+              <h2>Needs review</h2>
+              <p className="muted">
+                The previous agreement is kept in history and marked historical until a new plan gets every remaining
+                traveller's approval. Review the repaired option below.
+              </p>
+            </div>
           </div>
-          <p className="muted">
-            The previous agreement is kept in history and marked historical until a new plan gets every remaining
-            traveller's approval. Review the repaired option below.
-          </p>
           {preview?.noSolution ? (
-            <div className="note note-warn">
-              <strong>No automatic option fits right now.</strong>
-              <ul>
+            <Note variant="warning" title="No automatic option fits right now">
+              <ul className="note-list">
                 {preview.noSolution.reasons.map((reason) => (
                   <li key={reason}>{reason}</li>
                 ))}
@@ -229,315 +233,190 @@ export default function PlanChanges() {
                 The trip stays in “Needs review” and the old agreement remains in history. A member can adjust their
                 budget or dates privately, then the organiser can try again.
               </p>
-            </div>
+            </Note>
           ) : null}
-          {!allReplied ? <p className="muted small">Waiting for all remaining members' preferences before planning.</p> : null}
-        </section>
+          {!allReplied ? (
+            <p className="muted small">Waiting for all remaining members' preferences before planning.</p>
+          ) : null}
+        </Card>
       ) : null}
 
-      {me ? (
-        <section className="card private-card">
-          <div className="card-head">
-            <h2>Your share</h2>
-            <span className="muted small">Private to you</span>
-          </div>
-          {currentBudget !== undefined ? (
-            <p className="small">
-              Your saved budget: <strong>{formatPaise(currentBudget)}</strong>.
-            </p>
-          ) : (
-            <p className="muted small">Save your preferences to see your private share.</p>
-          )}
-          {repricedPrevious ? (
-            <p className="small">
-              If the plan stayed exactly as it was, your share would be{' '}
-              <strong>{formatPaise(repricedPrevious.totalPaise)}</strong>
-              {repricedPrevious.shortfallPaise > 0 ? (
-                <>
-                  {' '}
-                  — <span className="over-text">{formatPaise(repricedPrevious.shortfallPaise)} over your budget</span>.
-                </>
-              ) : (
-                <> — within your budget.</>
-              )}
-            </p>
-          ) : previousEstimate ? (
-            <p className="small">
-              The previous plan cost you <strong>{formatPaise(previousEstimate.totalPaise)}</strong>
-              {previousEstimate.shortfallPaise > 0 ? (
-                <>
-                  {' '}
-                  — <span className="over-text">{formatPaise(previousEstimate.shortfallPaise)} over your budget</span>.
-                </>
-              ) : (
-                <> — within your budget.</>
-              )}
-            </p>
-          ) : null}
-          {proposedEstimate ? (
-            <p className="small">
-              Repaired option estimate for you: <strong>{formatPaise(proposedEstimate.totalPaise)}</strong>
-              {proposedEstimate.shortfallPaise > 0
-                ? ` — ${formatPaise(proposedEstimate.shortfallPaise)} over your budget.`
-                : ' — fits your budget.'}
-            </p>
-          ) : null}
-          {proposedEstimate ? (
-            <ul className="breakdown">
-              {proposedEstimate.breakdown.map((item) => (
-                <li key={item.label}>
-                  <span>{item.label}</span>
-                  <span>{formatPaise(item.paise)}</span>
-                </li>
+      <div className="workspace-grid changes-workspace">
+        <div className="workspace-main">
+          {repair && proposed && baseline ? (
+            <Card className="what-changed-card">
+              <div className="card-head">
+                <div>
+                  <h2>What changed</h2>
+                  <p className="muted small">
+                    The previous agreement stays historical until the group approves a new plan.
+                  </p>
+                </div>
+              </div>
+              <BaselineVsRepair baseline={baseline} proposed={proposed} travellers={room.memberCount} />
+              <ChangeDiff changes={changes} retained={retained} removed={removed} added={added} />
+            </Card>
+          ) : preview && preview.candidates.length > 0 ? (
+            <div className="stack sim-inline-result">
+              {preview.candidates.map((candidate, index) => (
+                <CandidateCard
+                  key={candidate.candidateId}
+                  candidate={candidate}
+                  badge={index === 0 ? 'Simulation result' : 'Alternative'}
+                  badgeTone="whatif"
+                  compact
+                />
               ))}
-            </ul>
+            </div>
+          ) : preview?.noSolution && !isReview ? (
+            <Card className="state-card">
+              <EmptyState
+                icon={RouteOff}
+                tone="ochre"
+                title="No option fits that preview"
+                actions={
+                  <Button variant="subtle" icon={RefreshCw} onClick={() => void load()}>
+                    Reset to room state
+                  </Button>
+                }
+              >
+                <ul className="reason-list">
+                  {preview.noSolution.reasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              </EmptyState>
+            </Card>
+          ) : isReview ? (
+            <Card className="state-card">
+              <EmptyState
+                icon={RouteOff}
+                tone="danger"
+                title="No automatic repair yet"
+                actions={
+                  <Button to={`/rooms/${room.roomId}/preferences`} variant="primary" icon={Pencil}>
+                    Edit preferences
+                  </Button>
+                }
+              >
+                <p>
+                  The trip stays in Needs review while the previous agreement remains in history. A member can adjust
+                  their budget or dates privately, then the organiser can try again.
+                </p>
+              </EmptyState>
+            </Card>
           ) : null}
-        </section>
-      ) : null}
 
-      {repair && proposed && baseline ? (
-        <>
-          <div className="compare-grid">
-            <section className="card historical-card">
-              <span className="badge tone-historical">Previous agreement · historical</span>
-              <h3>{baseline.destinationName}</h3>
-              <p className="small">
-                {formatDateRange(baseline.startDate, baseline.endDate)} · {baseline.stayName}
-              </p>
-              <p className="small muted">
-                {baseline.travellers} travellers · shared stay &amp; local travel {formatPaise(baseline.sharedPaise)} (
-                {formatPaise(baseline.sharedPerPersonPaise)} each) · group total {formatPaise(baseline.totalGroupPaise)}
-              </p>
+          {!isReview && room.agreement ? (
+            <Card className="current-agreement-card">
+              <div className="card-head">
+                <div>
+                  <ToneBadge tone="best">Current agreement</ToneBadge>
+                  <h2 className="itinerary-title">{room.agreement.destinationName}</h2>
+                  <p className="muted">
+                    {formatDateRange(room.agreement.startDate, room.agreement.endDate)} · approved by{' '}
+                    {room.agreement.shared.approvals} travellers
+                  </p>
+                </div>
+                <Button to={`/rooms/${room.roomId}/itinerary`} variant="secondary" size="sm">
+                  Open itinerary
+                </Button>
+              </div>
               <div className="chips">
-                {baseline.activities.map((activity) => (
-                  <span key={activity} className="chip subtle">
+                {room.agreement.shared.activities.map((activity) => (
+                  <span key={activity} className="chip">
                     {activity}
                   </span>
                 ))}
               </div>
-            </section>
-            <section className="card proposed-card">
-              <span className="badge tone-repair">Proposed repair</span>
-              <h3>{proposed.destinationName}</h3>
-              <p className="small">
-                {formatDateRange(proposed.startDate, proposed.endDate)} · {proposed.stayName}
+              <p className="fine-print">
+                To trigger a repair, edit your private budget or dates in preferences (the trip moves to review), or
+                use the simulations below to explore weather and dates without saving anything.
               </p>
-              <p className="small muted">
-                {room.memberCount} travellers · shared stay &amp; local travel {formatPaise(proposed.sharedPaise)} (
-                {formatPaise(proposed.sharedPerPersonPaise)} each) · group total {formatPaise(proposed.totalGroupPaise)}
-              </p>
-              <div className="chips">
-                {proposed.activities.map((activity) => (
-                  <span key={activity.id} className="chip">
-                    {activity.name}
-                  </span>
-                ))}
-              </div>
-            </section>
-          </div>
-
-          <section className="card">
-            <h2>What changes</h2>
-            {changes.length === 0 ? (
-              <p className="muted small">No changes to dates, stay, routes or shared costs.</p>
-            ) : (
-              <ul className="change-list">
-                {changes.map((change) => (
-                  <li key={change.label} className={highlightChange(change.label) ? 'change-row highlight' : 'change-row'}>
-                    <strong>{change.label}</strong>
-                    <span className="change-before">{change.before}</span>
-                    <span className="change-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span className="change-after">{change.after}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {retained.length > 0 ? (
-              <div className="activity-block">
-                <span className="fact-label">Kept from the previous plan</span>
-                <div className="chips">
-                  {retained.map((activity) => (
-                    <span key={activity} className="chip chip-kept">
-                      ✓ {activity}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {removed.length > 0 ? (
-              <div className="activity-block">
-                <span className="fact-label">No longer included</span>
-                <div className="chips">
-                  {removed.map((activity) => (
-                    <span key={activity} className="chip subtle">
-                      {activity}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {added.length > 0 ? (
-              <div className="activity-block">
-                <span className="fact-label">New activities</span>
-                <div className="chips">
-                  {added.map((activity) => (
-                    <span key={activity} className="chip">
-                      + {activity}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </section>
-        </>
-      ) : preview?.noSolution && !isReview ? (
-        <section className="card">
-          <h2>No option fits that preview</h2>
-          <ul>
-            {preview.noSolution.reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-        </section>
-      ) : preview && preview.candidates.length > 0 ? (
-        <div className="stack">
-          {preview.note ? <InfoNote>{preview.note}</InfoNote> : null}
-          {preview.candidates.map((candidate, index) => (
-            <CandidateCard
-              key={candidate.candidateId}
-              candidate={candidate}
-              badge={index === 0 ? 'Simulation result' : 'Alternative'}
-              badgeTone="whatif"
-            />
-          ))}
+            </Card>
+          ) : null}
         </div>
-      ) : null}
 
-      {isReview && proposed && repair ? (
-        <section className="card">
-          <div className="card-head">
-            <h2>Next step</h2>
-            {simLabel ? <span className="muted small">Showing {simLabel}</span> : null}
-          </div>
-          {room.isOrganiser ? (
-            <>
-              <p className="muted small">
-                Proposing starts a fresh vote. Everyone still in the room must approve the new version; old approvals
-                never carry over.
-              </p>
-              <button type="button" className="btn primary" onClick={() => void proposeRepair()} disabled={proposing || simLoading}>
-                {proposing ? 'Proposing…' : 'Propose repaired trip for a fresh vote'}
-              </button>
-            </>
-          ) : (
-            <p className="muted small">
-              Waiting for {room.members.find((m) => m.isOrganiser)?.name ?? 'the organiser'} to propose the repaired
-              plan for a fresh vote.
-            </p>
-          )}
-        </section>
-      ) : null}
+        <aside className="workspace-rail">
+          {me ? (
+            <PrivateShareCard
+              budgetPaise={currentBudget}
+              repricedPrevious={repricedPrevious}
+              previousEstimate={previousEstimate}
+              proposedEstimate={proposedEstimate}
+            />
+          ) : null}
 
-      {!isReview && room.agreement ? (
-        <section className="card">
-          <div className="card-head">
-            <div>
-              <span className="badge tone-best">Current agreement</span>
-              <h2 className="itinerary-title">{room.agreement.destinationName}</h2>
-              <p className="muted">
-                {formatDateRange(room.agreement.startDate, room.agreement.endDate)} · approved by{' '}
-                {room.agreement.shared.approvals} travellers
-              </p>
-            </div>
-            <Link className="btn subtle small" to={`/rooms/${room.roomId}/itinerary`}>
-              Open itinerary
-            </Link>
-          </div>
-          <div className="chips">
-            {room.agreement.shared.activities.map((activity) => (
-              <span key={activity} className="chip">
-                {activity}
-              </span>
-            ))}
-          </div>
-          <p className="fine-print">
-            To trigger a repair, edit your private budget or dates in preferences (the trip moves to review), or use
-            the simulations below to explore weather and dates without saving anything.
-          </p>
-        </section>
-      ) : null}
+          {isReview && proposed && repair ? (
+            <Card className="next-step-card">
+              <div className="card-head">
+                <div>
+                  <p className="eyebrow">Decision</p>
+                  <h2>Next step</h2>
+                </div>
+                {simLabel ? <ToneBadge tone="whatif">Showing {simLabel}</ToneBadge> : null}
+              </div>
+              {room.isOrganiser ? (
+                <>
+                  <Button
+                    variant="primary"
+                    fullWidth
+                    onClick={() => void proposeRepair()}
+                    loading={proposing}
+                    loadingLabel="Proposing…"
+                    disabled={proposing || simLoading}
+                  >
+                    Propose repaired trip for a fresh vote
+                  </Button>
+                  <p className="fine-print">
+                    Starts a fresh vote. Old approvals never carry over. Everyone still in the room must approve the new
+                    version.
+                  </p>
+                </>
+              ) : (
+                <p className="muted small">Waiting for {organiserName} to propose the repaired plan.</p>
+              )}
+            </Card>
+          ) : null}
+
+          <Card tone="sunk" className="rail-link-card rail-links">
+            <Button to={`/rooms/${room.roomId}`} variant="subtle" size="sm" icon={ArrowLeft}>
+              Back to room
+            </Button>
+            {room.history.length > 0 ? (
+              <Button to={`/rooms/${room.roomId}/history`} variant="subtle" size="sm" icon={History}>
+                Trip history
+              </Button>
+            ) : null}
+          </Card>
+        </aside>
+      </div>
 
       {allReplied ? (
-        <section className="card simulator">
-          <div className="card-head">
-            <div>
-              <h3>Simulate dates or weather</h3>
-              <p className="muted small">
-                Preview-only simulations. Nothing is saved and no votes change. To change a saved budget or date
-                limit, edit your private preferences.
-              </p>
-            </div>
-            {simLabel ? <span className="badge tone-whatif">Showing {simLabel}</span> : null}
-          </div>
-          <ErrorNote>{simError}</ErrorNote>
-          {preview?.note ? <InfoNote>{preview.note}</InfoNote> : null}
-          <div className="sim-grid two">
-            <div className="sim-group">
-              <h4>Different dates</h4>
-              <div className="field-row">
-                <label className="field">
-                  <span>New start date</span>
-                  <input type="date" value={dateStart} onChange={(event) => setDateStart(event.target.value)} />
-                </label>
-                <label className="field">
-                  <span>New end date</span>
-                  <input type="date" value={dateEnd} onChange={(event) => setDateEnd(event.target.value)} />
-                </label>
-              </div>
-              <button type="button" className="btn secondary small" onClick={simulateDates} disabled={simLoading}>
-                {simLoading ? 'Checking…' : 'Preview new dates'}
-              </button>
-            </div>
-            <div className="sim-group">
-              <h4>Weather disruption</h4>
-              <label className="field">
-                <span>Destination hit by disruption</span>
-                <select value={weatherDest} onChange={(event) => setWeatherDest(event.target.value)}>
-                  <option value="">Choose destination</option>
-                  {PACKAGES.map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name}, {pkg.region}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="button" className="btn secondary small" onClick={simulateWeather} disabled={simLoading}>
-                {simLoading ? 'Checking…' : 'Simulate weather disruption'}
-              </button>
-            </div>
-          </div>
-          <div className="button-row">
-            <button type="button" className="btn subtle small" onClick={() => void load()} disabled={loading || simLoading}>
-              Reset to room state
-            </button>
-          </div>
-        </section>
+        <SimulationPanel
+          defaultOpen={isReview}
+          simLabel={simLabel}
+          simError={simError}
+          simLoading={simLoading}
+          loading={loading}
+          previewNote={preview?.note}
+          onRun={(kind, overrides) => void runPreview(kind, overrides)}
+          onReset={() => void load()}
+        />
       ) : null}
 
       {room.history.length > 0 ? (
-        <section className="card">
+        <Card tone="sunk" className="history-strip">
           <div className="card-head">
             <h2>History snapshots</h2>
-            <Link className="small link" to={`/rooms/${room.roomId}/history`}>
-              Open full history →
-            </Link>
+            <Button to={`/rooms/${room.roomId}/history`} variant="subtle" size="sm">
+              Open full history
+            </Button>
           </div>
           <ul className="history-list">
             {room.history.map((item) => (
               <li key={item.agreementId}>
-                <span className="badge tone-historical">Historical</span>
+                <ToneBadge tone="historical">Historical</ToneBadge>
                 <span className="small">
                   <strong>{item.destinationName}</strong> · {formatDateRange(item.startDate, item.endDate)} ·{' '}
                   {item.shared.approvals} approvals · accepted {formatDateTime(item.acceptedAt)}
@@ -545,7 +424,7 @@ export default function PlanChanges() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       ) : null}
     </div>
   );

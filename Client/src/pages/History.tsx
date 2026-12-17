@@ -1,17 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { ChevronDown, MapPin, RefreshCw } from 'lucide-react';
 import type { AgreementSharedView, RoomView } from '../../../Shared/types';
-import { ErrorNote, InfoNote, LoadingBlock, StatusBadge } from '../components/ui';
+import { EventIcon } from '../components/EventIcon';
+import { PageHeader } from '../components/PageHeader';
+import { ScheduleTimeline } from '../components/ScheduleTimeline';
+import {
+  Button,
+  Card,
+  ErrorNote,
+  LoadingBlock,
+  StatusBadge,
+  ToneBadge,
+} from '../components/ui';
 import { api, errorText, isNotFound } from '../lib/api';
 import { formatDateRange, formatDateTime } from '../lib/format';
 
 function AgreementCard({ agreement, current }: { agreement: AgreementSharedView; current: boolean }) {
   return (
-    <article className={`card agreement-card ${current ? '' : 'historical-card'}`}>
-      <div className="card-head">
+    <article className={`agreement-card ${current ? 'agreement-current' : 'agreement-historical'}`}>
+      <div className="agreement-head">
         <div>
-          <span className={`badge ${current ? 'tone-best' : 'tone-historical'}`}>{current ? 'Current' : 'Historical'}</span>
-          <h3>{agreement.destinationName}</h3>
+          <ToneBadge tone={current ? 'best' : 'historical'}>{current ? 'Current' : 'Historical'}</ToneBadge>
+          <h3 className="agreement-destination">{agreement.destinationName}</h3>
           <p className="muted small">{formatDateRange(agreement.startDate, agreement.endDate)}</p>
         </div>
         <div className="right-meta">
@@ -21,25 +32,36 @@ function AgreementCard({ agreement, current }: { agreement: AgreementSharedView;
           </span>
         </div>
       </div>
-      <p className="small">
-        <strong>Meeting point:</strong> {agreement.shared.meetingPoint}
-      </p>
+
+      <div className="meeting-row compact-meeting">
+        <span className="row-icon" aria-hidden="true">
+          <MapPin size={16} strokeWidth={1.75} />
+        </span>
+        <div>
+          <span className="fact-label">Meeting point</span>
+          <strong>{agreement.shared.meetingPoint}</strong>
+        </div>
+      </div>
+
       <div className="chips">
         {agreement.shared.activities.map((activity) => (
-          <span key={activity} className="chip subtle">
+          <span key={activity} className={current ? 'chip' : 'chip chip-subtle'}>
             {activity}
           </span>
         ))}
       </div>
+
       <details className="history-details">
-        <summary>View shared schedule</summary>
-        <ol className="schedule-list">
-          {agreement.shared.schedule.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ol>
+        <summary>
+          <span>View shared schedule</span>
+          <ChevronDown className="details-chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
+        </summary>
+        <ScheduleTimeline lines={agreement.shared.schedule} />
       </details>
-      {!current ? <p className="fine-print">Superseded snapshot — kept for reference. No personal costs are stored in history.</p> : null}
+
+      {!current ? (
+        <p className="fine-print">Superseded snapshot · no personal costs stored here.</p>
+      ) : null}
     </article>
   );
 }
@@ -71,17 +93,23 @@ export default function History() {
     void load();
   }, [load]);
 
-  if (loading && !room) return <LoadingBlock label="Loading trip history…" />;
+  if (loading && !room) {
+    return (
+      <div className="page-center">
+        <LoadingBlock label="Loading trip history…" />
+      </div>
+    );
+  }
   if (error) {
     return (
       <div className="narrow">
-        <div className="card">
+        <Card>
           <h2>{error.notFound ? 'Trip unavailable' : 'Could not load history'}</h2>
           <ErrorNote>{error.message}</ErrorNote>
-          <Link className="btn subtle" to="/">
+          <Button variant="subtle" to="/">
             Back to My trips
-          </Link>
-        </div>
+          </Button>
+        </Card>
       </div>
     );
   }
@@ -90,73 +118,80 @@ export default function History() {
   const historyNewestFirst = [...room.history].reverse();
 
   return (
-    <div className="stack-lg">
-      <div className="page-head">
-        <div>
-          <Link className="back-link" to={`/rooms/${room.roomId}`}>
-            ← {room.name}
-          </Link>
-          <div className="title-row">
-            <h1>Trip history</h1>
-            <StatusBadge status={room.status} />
-          </div>
-          <p className="muted">
+    <div className="stack-lg history-page">
+      <PageHeader
+        back={{ to: `/rooms/${room.roomId}`, label: room.name }}
+        title="Trip history"
+        badge={<StatusBadge status={room.status} />}
+        meta={
+          <>
             {room.name} · {formatDateRange(room.startDate, room.endDate)}
-          </p>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn subtle" onClick={() => void load()} disabled={loading}>
-            {loading ? 'Refreshing…' : 'Refresh'}
-          </button>
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <Button
+            variant="subtle"
+            size="sm"
+            icon={RefreshCw}
+            onClick={() => void load()}
+            loading={loading}
+            loadingLabel="Refreshing…"
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-      <InfoNote>
-        Shared history only. Every member sees the same events and old agreement snapshots; budgets and personal
-        journeys never appear here.
-      </InfoNote>
+      <Card className="info-card info-card-wide">
+        <p className="small muted">
+          Shared history only. Every member sees the same events and old agreement snapshots; budgets and personal
+          journeys never appear here.
+        </p>
+      </Card>
 
-      <section className="card">
-        <div className="card-head">
-          <h2>Agreements</h2>
-          <span className="muted small">
-            {room.agreement ? 1 : 0} current · {room.history.length} historical
-          </span>
-        </div>
-        <div className="stack">
-          {room.agreement ? <AgreementCard agreement={room.agreement} current /> : null}
-          {historyNewestFirst.map((agreement) => (
-            <AgreementCard key={agreement.agreementId} agreement={agreement} current={false} />
-          ))}
-          {!room.agreement && room.history.length === 0 ? (
-            <p className="muted small">No agreements yet. The first approved plan will appear here.</p>
-          ) : null}
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-head">
-          <h2>Trip events</h2>
-          <span className="muted small">{room.events.length} events</span>
-        </div>
-        {room.events.length === 0 ? (
-          <p className="muted small">No activity yet.</p>
-        ) : (
-          <ol className="timeline">
-            {[...room.events].reverse().map((event, index) => (
-              <li key={`${event.at}-${index}`}>
-                <span className="timeline-dot" aria-hidden="true" />
-                <div>
-                  <p className="small">{event.summary}</p>
-                  <span className="muted small">
-                    {formatDateTime(event.at)} · {event.type}
-                  </span>
-                </div>
-              </li>
+      <div className="history-layout">
+        <Card className="history-agreements-card">
+          <div className="card-head">
+            <h2>Agreements</h2>
+            <span className="muted small">
+              {room.agreement ? 1 : 0} current · {room.history.length} historical
+            </span>
+          </div>
+          <div className="stack">
+            {room.agreement ? <AgreementCard agreement={room.agreement} current /> : null}
+            {historyNewestFirst.map((agreement) => (
+              <AgreementCard key={agreement.agreementId} agreement={agreement} current={false} />
             ))}
-          </ol>
-        )}
-      </section>
+            {!room.agreement && room.history.length === 0 ? (
+              <p className="muted small">No agreements yet. The first approved plan will appear here.</p>
+            ) : null}
+          </div>
+        </Card>
+
+        <Card className="history-events-card">
+          <div className="card-head">
+            <h2>Trip events</h2>
+            <span className="muted small">{room.events.length} events</span>
+          </div>
+          {room.events.length === 0 ? (
+            <p className="muted small">No activity yet.</p>
+          ) : (
+            <ol className="timeline event-timeline">
+              {[...room.events].reverse().map((event, index) => (
+                <li key={`${event.at}-${index}`} className="event-row">
+                  <EventIcon type={event.type} />
+                  <div className="timeline-content">
+                    <p className="small">{event.summary}</p>
+                    <span className="event-meta muted">
+                      {formatDateTime(event.at)} · {event.type}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
