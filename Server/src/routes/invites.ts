@@ -1,0 +1,111 @@
+import type { Hono } from 'hono';
+import { InviteSecretSchema } from '../../../Shared/schemas';
+import type { Room } from '../../../Shared/types';
+import type { AppDeps, AppEnv } from '../context';
+import { isRoomOpen, statusFromReplies } from '../domain/room';
+import { AppError } from '../lib/errors';
+import { hashInviteSecret, newInviteSecret } from '../lib/ids';
+import { assertOrganiser, parseBody, resolveName, setRevision, updateRoomWithRetry } from './helpers';
+
+function checkInvite(room: Room, secret: string, nowMs: number): void {
+  const invite = room.invite;
+  if (!invite || invite.hash !== hashInviteSecret(secret)) {
+    throw new AppError(403, 'invite_invalid', 'This invite link is not valid.');
+  }
+  if (Date.parse(invite.expiresAt) <= nowMs) {
+    throw new AppError(403, 'invite_expired', 'This invite link has expired. Ask the organiser for a new one.');
+  }
+  if (room.members.length >= room.size) {
+    throw new AppError(409, 'room_full', 'This room is full.');
+  }
+  if (invite.closed) {
+    throw new AppError(403, 'invite_closed', 'This invitation has been closed.');
+  }
+  if (!isRoomOpen(room.status)) {
+    throw new AppError(409, 'room_not_open', 'This trip is no longer accepting new members.');
+  }
+}
+
+export function registerInviteRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
+  api.post('/rooms/:id/invites', async (c) => {
+    c.set('operation', 'createInvite');
+    const roomId = c.req.param('id');
+    const userId = c.get('userId');
+    const actorName = await resolveName(deps.store, userId);
+    const secret = newInviteSecret();
+    const hash = hashInviteSecret(secret);
+    const nowMs = deps.now().getTime();
+    const expiresAt = new Date(nowMs + deps.inviteTtlMs).toISOString();
+    const at = new Date(nowMs).toISOString();
+
+    const { revision } = await updateRoomWithRetry(deps.store, roomId, (room) => {
+      assertOrganiser(room, userId);
+      if (room.members.length >= room.size) {
+        throw new AppError(409, 'room_full', 'The room is full.');
+      }
+      if (!isRoomOpen(room.status)) {
+        throw new AppError(409, 'room_not_open', 'This trip is no longer collecting members.');
+      }
+      return (draft) => {
+        draft.invite = { hash, expiresAt, closed: false };
+        draft.events.push({ at, type: 'invite_created', actorId: userId, summary: `${actorName} shared a new invitation link` });
+      };
+    });
+    setRevision(c, revision);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ secret, expiresAt }, 201);
+  });
+
+  api.post('/rooms/:id/invite-preview', async (c) => {
+    c.set('operation', 'invitePreview');
+    const roomId = c.req.param('id');
+    const userId = c.get('userId');
+    const body = await parseBody(c, InviteSecretSchema);
+    const room = await deps.store.getRoom(roomId);
+    if (!room) throw new AppError(403, 'invite_invalid', 'This invite link is not valid.');
+    c.header('Cache-Control', 'no-store');
+    if (room.members.includes(userId)) {
+      setRevision(c, room.revision);
+      return c.json({ name: room.name });
+    }
+    checkInvite(room, body.secret, deps.now().getTime());
+    setRevision(c, room.revision);
+    return c.json({ name: room.name });
+  });
+
+  api.post('/rooms/:id/join', async (c) => {
+    c.set('operation', 'joinRoom');
+    const roomId = c.req.param('id');
+    const userId = c.get('userId');
+    const body = await parseBody(c, InviteSecretSchema);
+    const actorName = await resolveName(deps.store, userId);
+
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const room = await deps.store.getRoom(roomId);
+      if (!room) throw new AppError(403, 'invite_invalid', 'This invite link is not valid.');
+      if (room.members.includes(userId)) {
+        setRevision(c, room.revision);
+        return c.json({ roomId: room.roomId, revision: room.revision, joined: false });
+      }
+      const nowMs = deps.now().getTime();
+      const at = new Date(nowMs).toISOString();
+      checkInvite(room, body.secret, nowMs);
+
+      const result = await deps.store.updateRoom(roomId, room.revision, (draft) => {
+        checkInvite(draft, body.secret, nowMs);
+        if (draft.members.includes(userId)) return;
+        draft.members.push(userId);
+        if (draft.members.length >= draft.size && draft.invite) draft.invite.closed = true;
+        draft.status = statusFromReplies(draft);
+        draft.events.push({ at, type: 'member_joined', actorId: userId, summary: `${actorName} joined the room` });
+      });
+      if (result.ok) {
+        setRevision(c, result.revision);
+        return c.json({ roomId, revision: result.revision, joined: true });
+      }
+      if (result.reason === 'not_found') throw new AppError(403, 'invite_invalid', 'This invite link is not valid.');
+      // revision_mismatch: reread and decide again (e.g. last-seat race)
+    }
+    throw new AppError(409, 'stale_revision', 'The room changed too quickly. Refresh and try again.');
+  });
+}
