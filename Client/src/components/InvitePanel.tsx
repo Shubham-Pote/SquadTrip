@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Check, Copy, Share2, UserPlus } from 'lucide-react';
 import type { InviteResponse, RoomView } from '../../../Shared/types';
 import { api, errorText } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import { ErrorNote } from './ui';
+import { Button, Card, ErrorNote, Note } from './ui';
 
 export function InvitePanel({ room, onChanged }: { room: RoomView; onChanged: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
@@ -65,13 +66,17 @@ export function InvitePanel({ room, onChanged }: { room: RoomView; onChanged: ()
   };
 
   return (
-    <section className="card invite-panel">
+    <Card className="invite-panel" id="invite-panel">
       <div className="card-head">
-        <h3>Invite friends</h3>
+        <div>
+          <p className="eyebrow">Invite</p>
+          <h3>Invite friends</h3>
+        </div>
         <span className="muted small">
           {room.memberCount} of {room.size} joined
         </span>
       </div>
+
       <ErrorNote>{error}</ErrorNote>
 
       {link ? (
@@ -83,46 +88,52 @@ export function InvitePanel({ room, onChanged }: { room: RoomView; onChanged: ()
             <code className="invite-link">{link}</code>
           </div>
           <div className="button-row">
-            <button type="button" className="btn primary small" onClick={share}>
-              {shared ? 'Shared!' : 'Share'}
-            </button>
-            <button type="button" className="btn subtle small" onClick={copy}>
-              {copied ? 'Copied!' : 'Copy link'}
-            </button>
-            <button type="button" className="btn subtle small" onClick={createInvite} disabled={busy || !canInvite}>
-              {busy ? 'Creating…' : 'Replace invitation'}
-            </button>
+            <Button variant="primary" size="sm" icon={shared ? Check : Share2} onClick={() => void share()}>
+              {shared ? 'Shared' : 'Share'}
+            </Button>
+            <Button variant="secondary" size="sm" icon={copied ? Check : Copy} onClick={() => void copy()}>
+              {copied ? 'Copied' : 'Copy link'}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => void createInvite()} loading={busy} loadingLabel="Creating…" disabled={!canInvite}>
+              Replace invitation
+            </Button>
           </div>
           {activeExpiry ? <p className="fine-print">Link expires {formatDateTime(activeExpiry)}.</p> : null}
-          <p className="fine-print">
-            The secret stays in memory only — reloading loses it. Replacing the invitation stops the previous link
-            from working.
-          </p>
+          <Note variant="warning" className="note-compact">
+            Replacing the invitation stops the previous link from working. The secret stays in memory only, so reloading
+            loses it.
+          </Note>
         </>
       ) : room.inviteActive ? (
         <>
           <p className="muted small">
             An invitation is already active, but its link isn't kept on this device (links stay in memory only).
           </p>
-          <p className="fine-print">Creating a new link stops the previous one from working.</p>
+          <Note variant="warning" className="note-compact">
+            Creating a new link stops the previous one from working.
+          </Note>
           <div className="button-row">
-            <button type="button" className="btn primary small" onClick={createInvite} disabled={busy || !canInvite}>
-              {busy ? 'Creating…' : 'Replace invitation'}
-            </button>
+            <Button variant="primary" size="sm" onClick={() => void createInvite()} loading={busy} loadingLabel="Creating…" disabled={!canInvite}>
+              Replace invitation
+            </Button>
           </div>
         </>
       ) : canInvite ? (
         <>
           <p className="muted small">Create a private invite link to share with the group chat.</p>
-          <button type="button" className="btn primary small" onClick={createInvite} disabled={busy}>
-            {busy ? 'Creating…' : 'Invite friends'}
-          </button>
+          <div className="button-row">
+            <Button variant="primary" size="sm" icon={UserPlus} onClick={() => void createInvite()} loading={busy} loadingLabel="Creating…">
+              Invite friends
+            </Button>
+          </div>
         </>
       ) : (
-        <p className="muted small">
-          {room.memberCount >= room.size ? 'The room is full.' : 'Invitations are closed once voting or review starts.'}
-        </p>
+        <Note variant="warning" className="note-compact">
+          {room.memberCount >= room.size
+            ? 'The room is full. Every seat is taken.'
+            : 'Invitations are closed once voting or review starts.'}
+        </Note>
       )}
-    </section>
+    </Card>
   );
 }

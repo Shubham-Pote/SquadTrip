@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { UserPlus } from 'lucide-react';
 import type { InvitePreviewResponse, JoinResponse } from '../../../Shared/types';
-import { ErrorNote, LoadingBlock } from '../components/ui';
+import { Brand } from '../components/Shell';
+import { Button, Card, ErrorNote, LoadingBlock, Skeleton } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { api, ApiError, errorText } from '../lib/api';
 import { clearPendingInvite, getPendingInvite, setPendingInvite } from '../lib/session';
@@ -13,6 +15,24 @@ const TERMINAL_INVITE_ERRORS: Record<string, string> = {
   room_full: 'This room is full.',
   room_not_open: 'This trip is no longer accepting new members.',
 };
+
+function JoinShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="join-page">
+      <Brand />
+      <Card className="join-card">
+        <div className="join-band" aria-hidden="true">
+          <svg viewBox="0 0 480 96" preserveAspectRatio="xMidYMid slice" focusable="false">
+            <path d="M-20 58 C 90 18, 180 98, 280 58 S 430 18, 500 62" />
+            <path d="M-20 82 C 100 42, 190 122, 290 82 S 440 44, 500 88" />
+            <path d="M-20 104 C 110 70, 200 142, 300 106 S 450 72, 500 112" />
+          </svg>
+        </div>
+        <div className="join-card-body">{children}</div>
+      </Card>
+    </div>
+  );
+}
 
 export default function JoinRoom() {
   const params = useParams();
@@ -110,58 +130,66 @@ export default function JoinRoom() {
 
   if (loading || !resolved) {
     return (
-      <div className="page-center">
+      <JoinShell>
+        <Skeleton lines={2} />
         <LoadingBlock label="Opening invitation…" />
-      </div>
+      </JoinShell>
+    );
+  }
+
+  if (error) {
+    return (
+      <JoinShell>
+        <h1>Invitation</h1>
+        <ErrorNote>{error}</ErrorNote>
+        <div className="button-row">
+          {retryable ? (
+            <Button variant="primary" onClick={() => setNonce((n) => n + 1)}>
+              Try again
+            </Button>
+          ) : null}
+          <Button variant="subtle" to={user ? '/' : '/signin'}>
+            {user ? 'Go to My trips' : 'Sign in'}
+          </Button>
+        </div>
+      </JoinShell>
+    );
+  }
+
+  if (checking) {
+    return (
+      <JoinShell>
+        <Skeleton lines={2} />
+        <LoadingBlock label="Checking invitation…" />
+      </JoinShell>
+    );
+  }
+
+  if (roomName && user) {
+    return (
+      <JoinShell>
+        <p className="eyebrow">You're invited</p>
+        <h1 className="join-title">{roomName}</h1>
+        <p className="muted">
+          Signed in as <strong>{user.name}</strong>. Join the room to add your private preferences.
+        </p>
+        <div className="button-row">
+          <Button variant="primary" icon={UserPlus} onClick={() => void join()} loading={joining} loadingLabel="Joining…">
+            Join {roomName}
+          </Button>
+          <Button variant="subtle" onClick={notNow} disabled={joining}>
+            Not now
+          </Button>
+        </div>
+        <p className="fine-print">The invite secret was removed from the address bar as soon as this page opened.</p>
+      </JoinShell>
     );
   }
 
   return (
-    <div className="page-center">
-      <div className="card join-card">
-        <Link className="brand" to="/">
-          <span className="brand-mark" aria-hidden="true">S</span>
-          <span>SquadTrip</span>
-        </Link>
-
-        {error ? (
-          <>
-            <h1>Invitation</h1>
-            <ErrorNote>{error}</ErrorNote>
-            <div className="button-row">
-              {retryable ? (
-                <button type="button" className="btn primary" onClick={() => setNonce((n) => n + 1)}>
-                  Try again
-                </button>
-              ) : null}
-              <Link className="btn subtle" to={user ? '/' : '/signin'}>
-                {user ? 'Go to My trips' : 'Sign in'}
-              </Link>
-            </div>
-          </>
-        ) : checking ? (
-          <LoadingBlock label="Checking invitation…" />
-        ) : roomName && user ? (
-          <>
-            <p className="eyebrow">You're invited</p>
-            <h1>{roomName}</h1>
-            <p className="muted">
-              Signed in as <strong>{user.name}</strong>. Join the room to add your private preferences.
-            </p>
-            <div className="button-row">
-              <button type="button" className="btn primary" onClick={join} disabled={joining}>
-                {joining ? 'Joining…' : `Join ${roomName}`}
-              </button>
-              <button type="button" className="btn subtle" onClick={notNow} disabled={joining}>
-                Not now
-              </button>
-            </div>
-            <p className="fine-print">The invite secret was removed from the address bar as soon as this page opened.</p>
-          </>
-        ) : (
-          <LoadingBlock label="Waiting for sign-in…" />
-        )}
-      </div>
-    </div>
+    <JoinShell>
+      <Skeleton lines={2} />
+      <LoadingBlock label="Waiting for sign-in…" />
+    </JoinShell>
   );
 }

@@ -1,16 +1,32 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { BusFront, Check, CheckCircle2, Clock, Info, Lock, Plane, type LucideIcon } from 'lucide-react';
 import { PreferenceSchema } from '../../../Shared/schemas';
 import type { Origin, Preference, RoomMeView, RoomView } from '../../../Shared/types';
 import { ORIGINS } from '../../../Shared/types';
 import { paiseToRupeeInput } from '../../../Shared/money';
 import { CATALOGUE, FIRM_NEEDS, interestLabel } from '../../../Data/packages';
-import { ErrorNote, LoadingBlock, SuccessNote } from '../components/ui';
+import { JourneyRail } from '../components/JourneyRail';
+import { PageHeader } from '../components/PageHeader';
+import { Button, Card, ErrorNote, Field, LoadingBlock, Note, SuccessNote } from '../components/ui';
 import { api, ApiError, errorText, isNotFound } from '../lib/api';
 import { formatDateRange, formatDayMonth, formatPaise, parseRupees } from '../lib/format';
 import { fetchRoomAndMe } from '../lib/roomData';
 
 type FieldErrors = Record<string, string>;
+
+const FIRM_NEED_ICONS: Record<string, LucideIcon> = {
+  'no-overnight-bus': BusFront,
+  'no-late-arrival': Clock,
+  'no-flight': Plane,
+};
+
+const PROGRESS_SECTIONS = [
+  { id: 'travel', label: 'Travel' },
+  { id: 'budget', label: 'Budget' },
+  { id: 'interests', label: 'Interests' },
+  { id: 'firm', label: 'Firm needs' },
+];
 
 export default function Preferences() {
   const { roomId = '' } = useParams();
@@ -30,6 +46,7 @@ export default function Preferences() {
   const [formError, setFormError] = useState('');
   const [savedMessage, setSavedMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [activeSection, setActiveSection] = useState('travel');
 
   const applyPreference = useCallback((preference: Preference | null, windowRoom: RoomView) => {
     if (preference) {
@@ -71,6 +88,26 @@ export default function Preferences() {
     setLoading(true);
     void load(true);
   }, [load]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const elements = PROGRESS_SECTIONS.map((section) => document.getElementById(`prefs-${section.id}`)).filter(
+      (element): element is HTMLElement => Boolean(element),
+    );
+    if (elements.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        const id = visible[0]?.target.id;
+        if (id) setActiveSection(id.replace('prefs-', ''));
+      },
+      { rootMargin: '-96px 0px -55% 0px', threshold: 0 },
+    );
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [room?.roomId, loading]);
 
   const clearStatus = () => {
     setSavedMessage('');
@@ -158,177 +195,291 @@ export default function Preferences() {
     }
   };
 
-  if (loading && !room) return <LoadingBlock label="Loading your preferences…" />;
+  if (loading && !room) {
+    return (
+      <div className="page-center">
+        <LoadingBlock label="Loading your preferences…" />
+      </div>
+    );
+  }
   if (notFound) {
     return (
       <div className="narrow">
-        <div className="card">
+        <Card>
           <h2>Trip unavailable</h2>
           <p className="muted">You are not a member of this trip, or the room no longer exists.</p>
-          <Link className="btn subtle" to="/">
+          <Button variant="subtle" to="/">
             Back to My trips
-          </Link>
-        </div>
+          </Button>
+        </Card>
       </div>
     );
   }
   if (!room) {
     return (
       <div className="narrow">
-        <div className="card">
+        <Card>
           <ErrorNote>{loadError || 'Could not load this room.'}</ErrorNote>
-          <Link className="btn subtle" to="/">
+          <Button variant="subtle" to="/">
             Back to My trips
-          </Link>
-        </div>
+          </Button>
+        </Card>
       </div>
     );
   }
 
   const needsReviewWarning = ['voting', 'confirmed', 'review'].includes(room.status);
-  const interestOptions = CATALOGUE.interests.map((tag) => ({ id: tag, label: interestLabel(tag) }));
+  const interestOptions = CATALOGUE.interests
+    .map((tag) => ({ id: tag, label: interestLabel(tag) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const budgetPreview = parseRupees(budgetInput);
 
   return (
-    <div className="narrow stack-lg">
-      <div>
-        <Link className="back-link" to={`/rooms/${room.roomId}`}>
-          ← {room.name}
-        </Link>
-        <h1>Your private preferences</h1>
-        <p className="muted">
-          Trip window {formatDateRange(room.startDate, room.endDate)}. Only you can see these answers — the group
-          only sees that you replied.
-        </p>
+    <div className="stack-lg prefs-page">
+      <PageHeader
+        back={{ to: `/rooms/${room.roomId}`, label: room.name }}
+        title="Your private preferences"
+        meta={
+          <>
+            Trip window {formatDateRange(room.startDate, room.endDate)}. Only you can see these answers — the group
+            only sees that you replied.
+          </>
+        }
+      />
+
+      <JourneyRail status={room.status} hasHistory={room.history.length > 0} />
+
+      <div className="prefs-layout">
+        <aside className="prefs-context sticky-rail">
+          <Card tone="private" className="private-context">
+            <div className="private-label">
+              <Lock size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Private to you</span>
+            </div>
+            <h2>Only you see these answers</h2>
+            <ul className="check-list">
+              <li>
+                <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>Only you see these answers</span>
+              </li>
+              <li>
+                <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>The group sees only that you replied</span>
+              </li>
+              <li>
+                <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>You can update them at any time</span>
+              </li>
+            </ul>
+            <div className="context-window">
+              <span className="eyebrow">Trip window</span>
+              <strong>{formatDateRange(room.startDate, room.endDate)}</strong>
+            </div>
+            <nav className="prefs-progress" aria-label="Preference sections">
+              <p className="fact-label">Your answers</p>
+              <ol>
+                {PROGRESS_SECTIONS.map((section, index) => (
+                  <li key={section.id} className={activeSection === section.id ? 'active' : undefined}>
+                    <a href={`#prefs-${section.id}`} aria-current={activeSection === section.id ? 'location' : undefined}>
+                      <span className="pref-step-num" aria-hidden="true">
+                        {index + 1}
+                      </span>
+                      <span>{section.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          </Card>
+        </aside>
+
+        <div className="prefs-main">
+          {needsReviewWarning ? (
+            <Note variant="warning" className="prefs-warning">
+              Changing a saved answer while voting or after an agreement clears active votes and moves the trip to
+              review.
+              {room.history.length > 0 ? ' The previous agreement stays in history until a new plan is approved.' : ''}
+            </Note>
+          ) : null}
+
+          <form className="prefs-form" onSubmit={submit} noValidate>
+            <Card className="form-card prefs-section">
+              <div className="form-section-head">
+                <h2>Travel and budget</h2>
+                <p className="muted small">
+                  When you can leave, when you must be back, and what you can spend. Everything here stays private.
+                </p>
+              </div>
+              <div className="field-row">
+                <div id="prefs-travel" className="anchor-group">
+                  <Field label="Departure city" error={fieldErrors.origin}>
+                    <select
+                      value={origin}
+                      onChange={(event) => {
+                        clearStatus();
+                        setOrigin(event.target.value as Origin | '');
+                      }}
+                    >
+                      <option value="">Choose city</option>
+                      {ORIGINS.map((city) => (
+                        <option key={city} value={city}>
+                          {city}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <div id="prefs-budget" className="anchor-group">
+                  <Field
+                    label="Budget per person (₹)"
+                    prefix="₹"
+                    error={fieldErrors.budgetPaise}
+                    hint={
+                      budgetPreview !== null
+                        ? `Stored as ${formatPaise(budgetPreview)}.`
+                        : 'Rupees and paise only, like 6500 or 6500.50.'
+                    }
+                  >
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="e.g. 9000"
+                      value={budgetInput}
+                      onChange={(event) => {
+                        clearStatus();
+                        setBudgetInput(event.target.value);
+                      }}
+                    />
+                  </Field>
+                </div>
+              </div>
+              <div className="field-row">
+                <Field label="Earliest departure" error={fieldErrors.earliestDeparture}>
+                  <input
+                    type="date"
+                    min={room.startDate}
+                    max={room.endDate}
+                    value={earliestDeparture}
+                    onChange={(event) => {
+                      clearStatus();
+                      setEarliestDeparture(event.target.value);
+                    }}
+                  />
+                </Field>
+                <Field label="Latest return" error={fieldErrors.latestReturn}>
+                  <input
+                    type="date"
+                    min={room.startDate}
+                    max={room.endDate}
+                    value={latestReturn}
+                    onChange={(event) => {
+                      clearStatus();
+                      setLatestReturn(event.target.value);
+                    }}
+                  />
+                </Field>
+              </div>
+              <p className="fine-print">
+                Dates stay inside the trip window {formatDateRange(room.startDate, room.endDate)}.
+              </p>
+            </Card>
+
+            <Card className="prefs-section">
+              <fieldset id="prefs-interests" className="interest-fieldset anchor-group">
+                <legend className="sr-only">What you enjoy</legend>
+                <div className="form-section-head">
+                  <h2>What you enjoy</h2>
+                  <span className="selected-count" aria-live="polite">
+                    {interests.length} selected
+                  </span>
+                </div>
+                <p className="muted small">Pick what you'd enjoy. This shapes the interest match for the group.</p>
+                <div className="interest-grid">
+                  {interestOptions.map((option) => {
+                    const selected = interests.includes(option.id);
+                    return (
+                      <label key={option.id} className={`interest-chip ${selected ? 'selected' : ''}`}>
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={selected}
+                          onChange={() => toggle(interests, setInterests, option.id)}
+                        />
+                        <span className="chip-check" aria-hidden="true">
+                          {selected ? <Check size={14} strokeWidth={2.2} /> : null}
+                        </span>
+                        <span>{option.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {fieldErrors.interests ? (
+                  <p className="field-error" role="alert">
+                    {fieldErrors.interests}
+                  </p>
+                ) : null}
+              </fieldset>
+            </Card>
+
+            <Card className="prefs-section">
+              <fieldset id="prefs-firm" className="firm-fieldset anchor-group">
+                <legend className="sr-only">Firm needs</legend>
+                <div className="form-section-head">
+                  <h2>Firm needs</h2>
+                  <span className="selected-count" aria-live="polite">
+                    {firmNeeds.length} selected
+                  </span>
+                </div>
+                <p className="muted small">
+                  These exclude travel options that don't work for you. Leave empty if none.
+                </p>
+                <div className="firm-grid">
+                  {FIRM_NEEDS.map((need) => {
+                    const selected = firmNeeds.includes(need.id);
+                    const Icon = FIRM_NEED_ICONS[need.id] ?? Info;
+                    return (
+                      <label key={need.id} className={`firm-card ${selected ? 'selected' : ''}`}>
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={selected}
+                          onChange={() => toggle(firmNeeds, setFirmNeeds, need.id)}
+                        />
+                        <span className="firm-icon" aria-hidden="true">
+                          <Icon size={20} strokeWidth={1.75} />
+                        </span>
+                        <span className="firm-text">
+                          <strong>{need.label}</strong>
+                          <small>{need.description}</small>
+                        </span>
+                        <span className="chip-check" aria-hidden="true">
+                          {selected ? <Check size={14} strokeWidth={2.2} /> : null}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </Card>
+
+            <div className="save-bar">
+              <div className="save-status" aria-live="polite">
+                <SuccessNote>{savedMessage}</SuccessNote>
+                <ErrorNote>{formError}</ErrorNote>
+              </div>
+              <div className="save-actions">
+                <Button type="submit" variant="primary" loading={saving} loadingLabel="Saving…">
+                  Save preferences
+                </Button>
+                <Button to={`/rooms/${room.roomId}`} variant="subtle">
+                  Back to room
+                </Button>
+              </div>
+            </div>
+            <p className="fine-print">Saved only after the server confirms. Your answers are never sent to other members.</p>
+          </form>
+        </div>
       </div>
-
-      {needsReviewWarning ? (
-        <div className="note note-warn">
-          Changing a saved answer while voting or after an agreement clears active votes and moves the trip to review.
-          {room.history.length > 0 ? ' The previous agreement stays in history until a new plan is approved.' : ''}
-        </div>
-      ) : null}
-
-      <form className="card form-card" onSubmit={submit} noValidate>
-        <SuccessNote>{savedMessage}</SuccessNote>
-        <ErrorNote>{formError}</ErrorNote>
-
-        <div className="field-row">
-          <label className="field">
-            <span>Departure city</span>
-            <select
-              value={origin}
-              onChange={(event) => {
-                clearStatus();
-                setOrigin(event.target.value as Origin | '');
-              }}
-            >
-              <option value="">Choose city</option>
-              {ORIGINS.map((city) => (
-                <option key={city} value={city}>
-                  {city}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.origin ? <small className="field-error">{fieldErrors.origin}</small> : null}
-          </label>
-          <label className="field">
-            <span>Budget per person (₹)</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="e.g. 9000"
-              value={budgetInput}
-              onChange={(event) => {
-                clearStatus();
-                setBudgetInput(event.target.value);
-              }}
-            />
-            <small className="muted">
-              {parseRupees(budgetInput) !== null ? `Stored as ${formatPaise(parseRupees(budgetInput) as number)}.` : 'Rupees and paise only, like 6500 or 6500.50.'}
-            </small>
-            {fieldErrors.budgetPaise ? <small className="field-error">{fieldErrors.budgetPaise}</small> : null}
-          </label>
-        </div>
-
-        <div className="field-row">
-          <label className="field">
-            <span>Earliest departure</span>
-            <input
-              type="date"
-              min={room.startDate}
-              max={room.endDate}
-              value={earliestDeparture}
-              onChange={(event) => {
-                clearStatus();
-                setEarliestDeparture(event.target.value);
-              }}
-            />
-            {fieldErrors.earliestDeparture ? <small className="field-error">{fieldErrors.earliestDeparture}</small> : null}
-          </label>
-          <label className="field">
-            <span>Latest return</span>
-            <input
-              type="date"
-              min={room.startDate}
-              max={room.endDate}
-              value={latestReturn}
-              onChange={(event) => {
-                clearStatus();
-                setLatestReturn(event.target.value);
-              }}
-            />
-            {fieldErrors.latestReturn ? <small className="field-error">{fieldErrors.latestReturn}</small> : null}
-          </label>
-        </div>
-
-        <fieldset className="field-group">
-          <legend>Interests</legend>
-          <p className="muted small">Pick what you'd enjoy. This shapes the interest match for the group.</p>
-          <div className="check-grid">
-            {interestOptions.map((option) => (
-              <label key={option.id} className={`check-pill ${interests.includes(option.id) ? 'checked' : ''}`}>
-                <input
-                  type="checkbox"
-                  checked={interests.includes(option.id)}
-                  onChange={() => toggle(interests, setInterests, option.id)}
-                />
-                <span>{option.label}</span>
-              </label>
-            ))}
-          </div>
-          {fieldErrors.interests ? <small className="field-error">{fieldErrors.interests}</small> : null}
-        </fieldset>
-
-        <fieldset className="field-group">
-          <legend>Firm needs</legend>
-          <p className="muted small">These exclude travel options that don't work for you. Leave empty if none.</p>
-          <div className="check-stack">
-            {FIRM_NEEDS.map((need) => (
-              <label key={need.id} className={`check-pill wide ${firmNeeds.includes(need.id) ? 'checked' : ''}`}>
-                <input
-                  type="checkbox"
-                  checked={firmNeeds.includes(need.id)}
-                  onChange={() => toggle(firmNeeds, setFirmNeeds, need.id)}
-                />
-                <span>
-                  <strong>{need.label}</strong>
-                  <small>{need.description}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="button-row">
-          <button type="submit" className="btn primary" disabled={saving}>
-            {saving ? 'Saving…' : 'Save preferences'}
-          </button>
-          <Link className="btn subtle" to={`/rooms/${room.roomId}`}>
-            Back to room
-          </Link>
-        </div>
-        <p className="fine-print">Saved only after the server confirms. Your answers are never sent to other members.</p>
-      </form>
     </div>
   );
 }
