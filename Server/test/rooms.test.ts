@@ -1,0 +1,157 @@
+import { describe, expect, test } from 'bun:test';
+import { call, createRoom, getRoom, issueInvite, joinRoom, makeTestApp, signIn } from './helpers';
+
+const baseBody = {
+  name: 'Winter Escape',
+  startDate: '2026-12-24',
+  endDate: '2026-12-28',
+  size: 6,
+  destination: 'Mussoorie',
+  creationRequestId: 'create-request-001',
+};
+
+describe('02 create a room', () => {
+  test('creates a room with an opaque ID, revision 1, collecting status and organiser from token', async () => {
+    const { app } = makeTestApp();
+    const token = await signIn(app, 'rahul');
+    const created = await call(app, token, 'POST', '/rooms', { ...baseBody, organiserId: 'sneha', userId: 'sneha' });
+    expect(created.status).toBe(201);
+    expect(created.data.revision).toBe(1);
+    expect(created.data.roomId).toMatch(/^rm_[0-9a-f]{16}$/);
+    expect(created.data.roomId).not.toContain('rahul');
+
+    const room = await getRoom(app, token, created.data.roomId);
+    expect(room).toMatchObject({
+      name: 'Winter Escape',
+      organiserId: 'rahul',
+      startDate: '2026-12-24',
+      endDate: '2026-12-28',
+      size: 6,
+      memberCount: 1,
+      replyCount: 0,
+      status: 'collecting',
+      revision: 1,
+      isOrganiser: true,
+    });
+    expect(room.members).toEqual([{ userId: 'rahul', name: 'Rahul', isOrganiser: true, replied: false }]);
+    expect(JSON.stringify(room)).not.toContain('answers');
+    expect(created.response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  test('repeat request with same owner and inputs returns the existing room; conflicting reuse is rejected', async () => {
+    const { app } = makeTestApp();
+    const token = await signIn(app, 'rahul');
+    const first = await call(app, token, 'POST', '/rooms', baseBody);
+    expect(first.status).toBe(201);
+    const repeat = await call(app, token, 'POST', '/rooms', baseBody);
+    expect(repeat.status).toBe(200);
+    expect(repeat.data).toEqual({ roomId: first.data.roomId, revision: 1 });
+
+    const conflict = await call(app, token, 'POST', '/rooms', { ...baseBody, name: 'Different Trip' });
+    expect(conflict.status).toBe(409);
+    expect(conflict.data.error).toBe('creation_conflict');
+
+    const rooms = await call(app, token, 'GET', '/rooms');
+    expect(rooms.data.rooms).toHaveLength(1);
+  });
+
+  test('double-tap Create sends concurrent repeats and yields one room', async () => {
+    const { app } = makeTestApp();
+    const token = await signIn(app, 'rahul');
+    const [a, b] = await Promise.all([
+      call(app, token, 'POST', '/rooms', baseBody),
+      call(app, token, 'POST', '/rooms', baseBody),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(a.data.roomId).toBe(b.data.roomId);
+    const rooms = await call(app, token, 'GET', '/rooms');
+    expect(rooms.data.rooms).toHaveLength(1);
+  });
+
+  test('the same creationRequestId from another organiser creates a separate room', async () => {
+    const { app } = makeTestApp();
+    const rahul = await signIn(app, 'rahul');
+    const sneha = await signIn(app, 'sneha');
+    const first = await createRoom(app, rahul, { creationRequestId: 'shared-req-id' });
+    const second = await call(app, sneha, 'POST', '/rooms', { ...baseBody, creationRequestId: 'shared-req-id' });
+    expect(second.status).toBe(201);
+    expect(second.data.roomId).not.toBe(first.roomId);
+  });
+
+  test('a stranger with a guessed room URL is blocked on every member route', async () => {
+    const { app } = makeTestApp();
+    const rahul = await signIn(app, 'rahul');
+    const sneha = await signIn(app, 'sneha');
+    const { roomId } = await createRoom(app, rahul);
+    for (const [method, path, body] of [
+      ['GET', `/rooms/${roomId}`, undefined],
+      ['GET', `/rooms/${roomId}/me`, undefined],
+      ['PUT', `/rooms/${roomId}/me`, { expectedRevision: 1 }],
+      ['POST', `/rooms/${roomId}/invites`, undefined],
+      ['POST', `/rooms/${roomId}/preview`, { expectedRevision: 1, kind: 'compare' }],
+      ['POST', `/rooms/${roomId}/proposals`, { candidateId: 'x', catalogueVersion: 'x', expectedRevision: 1 }],
+      ['PUT', `/rooms/${roomId}/vote`, { proposalId: 'x', decision: 'approve', expectedRevision: 1 }],
+      ['POST', `/rooms/${roomId}/leave`, undefined],
+    ] as const) {
+      const res = await call(app, sneha, method, path, body);
+      expect(res.status).toBe(404);
+      expect(JSON.stringify(res.data)).not.toContain('Winter Escape');
+    }
+    const missing = await call(app, sneha, 'GET', '/rooms/rm_doesnotexist0000');
+    expect(missing.status).toBe(404);
+  });
+
+  test('GET /rooms returns only rooms the caller belongs to, most recent first', async () => {
+    const { app, clock } = makeTestApp();
+    const rahul = await signIn(app, 'rahul');
+    const sneha = await signIn(app, 'sneha');
+    const first = await createRoom(app, rahul);
+    clock.advance(60_000);
+    const second = await createRoom(app, rahul, { name: 'Second Trip', creationRequestId: 'create-request-002' });
+    await createRoom(app, sneha, { name: 'Sneha Trip', creationRequestId: 'create-request-003' });
+    const list = await call(app, rahul, 'GET', '/rooms');
+    expect(list.status).toBe(200);
+    expect(list.data.rooms.map((r: any) => r.roomId)).toEqual([second.roomId, first.roomId]);
+    expect(list.data.rooms[0].role).toBe('organiser');
+    const snehaList = await call(app, sneha, 'GET', '/rooms');
+    expect(snehaList.data.rooms).toHaveLength(1);
+    expect(snehaList.data.rooms[0].name).toBe('Sneha Trip');
+  });
+
+  test('validates create room input with 400 and never mutates on failure', async () => {
+    const { app } = makeTestApp();
+    const token = await signIn(app, 'rahul');
+    const cases: Record<string, unknown>[] = [
+      { ...baseBody, name: '   ' },
+      { ...baseBody, size: 1 },
+      { ...baseBody, startDate: '2026-12-28', endDate: '2026-12-24' },
+      { ...baseBody, startDate: '2026-02-30' },
+      { ...baseBody, endDate: '2026-12-24' },
+      { ...baseBody, startDate: '2026-12-01', endDate: '2026-12-30' },
+      { ...baseBody, creationRequestId: '' },
+    ];
+    for (const body of cases) {
+      const res = await call(app, token, 'POST', '/rooms', body);
+      expect(res.status).toBe(400);
+      expect(res.data.error).toBe('validation_error');
+      expect(Array.isArray(res.data.issues)).toBe(true);
+    }
+    const list = await call(app, token, 'GET', '/rooms');
+    expect(list.data.rooms).toHaveLength(0);
+  });
+
+  test('invite hash and expiresAt are never in the shared room view', async () => {
+    const { app } = makeTestApp();
+    const rahul = await signIn(app, 'rahul');
+    const { roomId } = await createRoom(app, rahul);
+    const secret = await issueInvite(app, rahul, roomId);
+    const room = await getRoom(app, rahul, roomId);
+    expect(room.inviteActive).toBe(true);
+    expect(JSON.stringify(room)).not.toContain(secret);
+    expect(room).not.toHaveProperty('invite');
+    const sneha = await signIn(app, 'sneha');
+    const joined = await joinRoom(app, sneha, roomId, secret);
+    expect(joined.status).toBe(200);
+    expect(joined.data.joined).toBe(true);
+  });
+});

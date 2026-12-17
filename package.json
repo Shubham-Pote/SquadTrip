@@ -1,0 +1,20 @@
+{
+  "name": "squadtrip",
+  "private": true,
+  "workspaces": ["Client", "Server"],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "bun run Server/src/dev.ts",
+    "dev:client": "bun run --cwd Client dev",
+    "test": "bun test",
+    "typecheck": "tsc -p Server/tsconfig.json --noEmit && tsc -p Client/tsconfig.json --noEmit",
+    "build:client": "bun run --cwd Client build"
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.1.14",
+    "typescript": "^5.7.2"
+  }
+}
