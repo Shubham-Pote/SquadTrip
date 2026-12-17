@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import type { PreviewOverrides, PreviewResponse, RoomView } from '../../../Shared/types';
 import { PACKAGES } from '../../../Data/packages';
 import { api, ApiError, errorText } from '../lib/api';
 import { parseRupees } from '../lib/format';
 import { CandidateCard } from './CandidateCard';
-import { ErrorNote, InfoNote } from './ui';
+import { Button, Card, ErrorNote, Field, InfoNote, Note, ToneBadge } from './ui';
 
 export function WhatIfSimulator({ room, onStale }: { room: RoomView; onStale: () => void }) {
   const [budgetInput, setBudgetInput] = useState('');
@@ -73,17 +74,18 @@ export function WhatIfSimulator({ room, onStale }: { room: RoomView; onStale: ()
   };
 
   return (
-    <section className="card simulator">
+    <Card className="sim-panel whatif-panel">
       <div className="card-head">
         <div>
-          <h3>What-if simulator</h3>
+          <h2>Explore a what-if</h2>
           <p className="muted small">Try a hypothetical budget, dates or weather disruption. Nothing is saved.</p>
         </div>
       </div>
+
       <ErrorNote>{error}</ErrorNote>
+
       <div className="sim-grid">
-        <label className="field">
-          <span>My budget (₹)</span>
+        <Field label="My budget (₹)">
           <input
             type="text"
             inputMode="decimal"
@@ -91,17 +93,14 @@ export function WhatIfSimulator({ room, onStale }: { room: RoomView; onStale: ()
             value={budgetInput}
             onChange={(event) => setBudgetInput(event.target.value)}
           />
-        </label>
-        <label className="field">
-          <span>Start date</span>
+        </Field>
+        <Field label="Start date">
           <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-        </label>
-        <label className="field">
-          <span>End date</span>
+        </Field>
+        <Field label="End date">
           <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-        </label>
-        <label className="field">
-          <span>Weather disruption</span>
+        </Field>
+        <Field label="Weather disruption">
           <select value={weatherDest} onChange={(event) => setWeatherDest(event.target.value)}>
             <option value="">None</option>
             {PACKAGES.map((pkg) => (
@@ -110,29 +109,29 @@ export function WhatIfSimulator({ room, onStale }: { room: RoomView; onStale: ()
               </option>
             ))}
           </select>
-        </label>
+        </Field>
       </div>
+
       <div className="button-row">
-        <button type="button" className="btn primary" onClick={run} disabled={loading}>
-          {loading ? 'Simulating…' : 'Simulate what-if'}
-        </button>
-        <button type="button" className="btn subtle" onClick={clear} disabled={loading}>
+        <Button variant="primary" icon={Sparkles} onClick={() => void run()} loading={loading} loadingLabel="Simulating…">
+          Simulate what-if
+        </Button>
+        <Button variant="subtle" onClick={clear} disabled={loading}>
           Clear
-        </button>
+        </Button>
       </div>
 
       {result ? (
         <div className="sim-result">
+          <div className="preview-caption">
+            <ToneBadge tone="whatif">Preview only</ToneBadge>
+            <span className="muted small">
+              Nothing was written · room revision {result.revision} · catalogue {result.catalogueVersion}
+            </span>
+          </div>
           {result.note ? <InfoNote>{result.note}</InfoNote> : null}
           {result.noSolution ? (
-            <div className="note note-warn">
-              <strong>No trip fits that what-if.</strong>
-              <ul>
-                {result.noSolution.reasons.map((reason) => (
-                  <li key={reason}>{reason}</li>
-                ))}
-              </ul>
-            </div>
+            <Note variant="warning" title="No trip fits that what-if" items={result.noSolution.reasons} />
           ) : (
             <div className="stack">
               {result.candidates.map((candidate, index) => (
@@ -141,15 +140,13 @@ export function WhatIfSimulator({ room, onStale }: { room: RoomView; onStale: ()
                   candidate={candidate}
                   badge={index === 0 ? 'What-if option' : 'What-if alternative'}
                   badgeTone="whatif"
+                  compact
                 />
               ))}
             </div>
           )}
-          <p className="fine-print">
-            Preview only — nothing was written. Room revision {result.revision} · catalogue {result.catalogueVersion}.
-          </p>
         </div>
       ) : null}
-    </section>
+    </Card>
   );
 }
