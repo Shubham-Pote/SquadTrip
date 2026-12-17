@@ -119,7 +119,12 @@ export async function savePreference(
   return { status: res.status, data: res.data };
 }
 
-export async function previewCall(app: TestApp, token: string, roomId: string, body: Record<string, unknown>): Promise<{ status: number; data: any }> {
+export async function previewCall(
+  app: TestApp,
+  token: string,
+  roomId: string,
+  body: Record<string, unknown>,
+): Promise<{ status: number; data: any; response: Response }> {
   return call(app, token, 'POST', `/rooms/${roomId}/preview`, body);
 }
 

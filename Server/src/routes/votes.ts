@@ -7,7 +7,7 @@ import type { AppDeps, AppEnv } from '../context';
 import { archiveAgreement } from '../domain/room';
 import { AppError } from '../lib/errors';
 import { newId } from '../lib/ids';
-import { agreementFromCandidate } from '../lib/projection';
+import { agreementFromCandidate, approvalCount } from '../lib/projection';
 import {
   nowIso,
   parseBody,
@@ -34,6 +34,24 @@ export function registerVoteRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     if (body.expectedRevision !== room.revision) {
       throw new AppError(409, 'stale_revision', 'The room changed. Refresh and review the latest terms.', {
         currentRevision: room.revision,
+      });
+    }
+
+    // Repeating the same decision is an idempotent no-op: it never double-counts or spams history.
+    const existingVote = room.votes[userId];
+    if (
+      existingVote &&
+      existingVote.proposalId === body.proposalId &&
+      existingVote.decision === body.decision &&
+      (existingVote.comment ?? undefined) === (body.comment || undefined)
+    ) {
+      setRevision(c, room.revision);
+      return c.json({
+        proposalId: body.proposalId,
+        revision: room.revision,
+        status: room.status,
+        approvalCount: approvalCount(room),
+        agreementCreated: false,
       });
     }
 

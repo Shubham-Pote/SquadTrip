@@ -206,8 +206,8 @@ describe('10 final itinerary privacy and log hygiene', () => {
   test('a request ID in the response header matches the log entry', async () => {
     const { app, logs } = makeTestApp();
     const res = await app.request('/api/dev/users');
-    const requestId = res.headers.get('X-Request-Id');
-    expect(requestId).toBeTruthy();
+    const requestId = res.headers.get('X-Request-Id') ?? '';
+    expect(requestId.length).toBeGreaterThan(10);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(logs).toHaveLength(1);
     expect(logs[0].requestId).toBe(requestId);

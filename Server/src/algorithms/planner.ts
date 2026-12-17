@@ -588,10 +588,7 @@ export function describeNoSolution(diagnostics: PlanDiagnostics): string[] {
   const reasons: string[] = [];
   if (diagnostics.dateStayMatches === 0) {
     reasons.push('No stay is offered for a trip of this length on these dates.');
-  }
-  if (diagnostics.dateStayMatches > 0 && diagnostics.capacityExcluded === diagnostics.dateStayMatches) {
-    reasons.push('No available stay has enough room for the whole group.');
-  } else if (diagnostics.capacityExcluded > 0 && diagnostics.capacityExcluded === diagnostics.dateStayMatches) {
+  } else if (diagnostics.capacityExcluded === diagnostics.dateStayMatches) {
     reasons.push('No available stay has enough room for the whole group.');
   }
   if (diagnostics.routeFailures > 0) {

@@ -145,7 +145,8 @@ describe('03 share an invitation and 04 join the room', () => {
     expect(loser.data.error).toBe('room_full');
     const stored = await store.getRoom(roomId);
     expect(stored?.members.length).toBe(3);
-    expect(stored?.members.filter((id) => id === 'aditi').length + stored?.members.filter((id) => id === 'karan').length).toBe(1);
+    const members = stored?.members ?? [];
+    expect(members.filter((id) => id === 'aditi').length + members.filter((id) => id === 'karan').length).toBe(1);
   });
 
   test('a join with bad input is rejected with 400 validation_error', async () => {

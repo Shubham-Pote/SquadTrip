@@ -130,6 +130,7 @@ describe('07 vote and agree', () => {
     });
     expect(repeatVote.status).toBe(200);
     expect(repeatVote.data.approvalCount).toBe(1);
+    expect(repeatVote.data.revision).toBe(current.revision); // idempotent repeat does not churn the revision
     const storedAfterRepeat = await store.getRoom(roomId);
     expect(Object.keys(storedAfterRepeat?.votes ?? {})).toEqual(['sneha']);
 

@@ -1,0 +1,217 @@
+# SquadTrip v1
+
+A local-first group trip planner where friends join a room, add private limits, compare feasible trips, approve one plan, and repair it after a budget change, date change, weather disruption or cancellation.
+
+Built for the Winter Hacks two-person playbook (steps 01–11) with the architecture board extras folded in. Runtime is **local-first, playbook-shaped**: same API, data shapes, revision/409 rules, integer-paise money and planner as the planned AWS build, with a dev token shim and a local store. AWS adapters (Cognito, SAM, DynamoDB, Amplify) are the optional deploy pass and are not wired here.
+
+All prices, schedules, routes and disruptions are **fictional seeded samples**. No bookings, payments, live travel/weather APIs or refunds exist.
+
+## Quick start
+
+Requirements: [Bun](https://bun.sh) 1.4+ (tested on Bun 1.4.5 / Windows). Node 24 also works for the client Vite build.
+
+```bash
+bun install
+bun run dev        # API on http://localhost:3001 + client on http://localhost:5173
+```
+
+Open http://localhost:5173 and choose one of six dev accounts (Rahul, Sneha, Rohan, Aditi, Karan, Meera). Two tabs or two browsers = two accounts, because the token lives in per-tab `sessionStorage`.
+
+Other scripts:
+
+```bash
+bun test                # 62 domain, API, privacy, log and concurrency tests
+bun run typecheck       # tsc for Server and Client
+bun run build:client    # Vite production build to Client/dist
+bun run dev:server      # API only
+bun run dev:client      # client only
+```
+
+The API persists to `Server/.data/db.json` (gitignored). Delete that file to reset all rooms and profiles. Override with `SQUADTRIP_DATA_FILE`.
+
+## How the journey works
+
+1. **Sign in** — `GET /api/dev/users` then `POST /api/dev/sign-in`. Tokens are HS256 JWTs with API Gateway-shaped claims (`sub`, `name`, `scope: squadtrip/api`, `token_use: access`, `exp`, `iat`) signed with a local dev secret (`SQUADTRIP_DEV_JWT_SECRET`). `userId` always comes from the verified token, never the body.
+2. **Create a room** — `CreateRoom.tsx` keeps one `creationRequestId` per form for retries. The server derives an opaque `roomId` from organiser + request ID and creates only if absent; repeat same-owner same-input requests return the existing room, conflicting reuse returns `409 creation_conflict`. Double-tap Create yields one room.
+3. **Invite friends** — Organiser only. Server stores only `SHA-256(invite:secret)` plus expiry (24 h) and never returns/logs the secret again. Links are `/join/:roomId#invite=<secret>`; the browser reads the fragment and strips it from the address bar immediately. Replacing the link revokes the old one. The active link is kept in memory only; after a reload the organiser sees **Replace invitation** with a warning.
+4. **Join** — Invite preview verifies hash, expiry, closure and capacity and returns only the room name. Join is idempotent for existing members, retries on a revision conflict, and fills the last seat atomically: two accounts racing for the last seat produce exactly one member and one `409 room_full`. The invite closes when full.
+5. **Save private preferences** — `Preferences.tsx` loads only the caller's saved answer via `GET /rooms/:id/me`, parses the budget from a validated rupee decimal string into integer paise, and sends `expectedRevision`. Saving bumps revision and advances status `collecting -> ready`. Shared `GET /rooms/:id` never contains answers, invite hashes or costs. At 5 of 6 replies the room shows **Waiting for one friend**; at 6 of 6 Compare trips unlocks.
+6. **Compare feasible trips** — `POST /rooms/:id/preview` (`kind: compare`) is a pure read. The planner checks every active member's answer, dates, firm needs, return buffers, stay capacity, shared split with deterministic remainder and individual budgets. It returns the best fit plus a cheaper alternative (one card when identical), each with the caller's own estimate only. `ComparePlans.tsx` shows cards, fictional-rate labelling, a Details drawer over catalogue metadata, and the What-if simulator.
+7. **Vote and agree** — Organiser proposes a `candidateId`; the server recalculates it from current state, saves a fresh `proposalId`, clears old votes and sets `voting`. Votes bind to `proposalId` + `expectedRevision`; one decision per member (repeating the same decision is an idempotent no-op). `changes_requested` blocks acceptance. All active members approving creates an immutable agreement snapshot in the same conditional write. A new proposal archives the previous agreement to history.
+8. **Repair a budget change** — Changing a saved answer while voting or after agreement saves the answer, clears active votes, archives the agreement and marks `review` in one conditional write. `PlanChanges.tsx` shows the old agreement as historical, the repaired option beside it, highlighted changes, retained activities and the caller-only shortfall. Previews never write. The organiser proposes the repaired candidate for a fresh vote.
+9. **Handle a cancellation** — Leaving removes the member and their answers, invalidates active votes, archives the current agreement to history, marks `review`, shrinks `size` by one so the seat never reopens, and closes the invite. Remaining members' approvals suffice (5 of 5). `LeaveTripDialog` previews the impact on the group (such as the smaller stay) before confirming. No fit leaves the room in **Needs review** with the old agreement in history.
+10. **Show the final itinerary** — `Itinerary.tsx` loads shared and personal views together and refetches when their revisions differ. Shared schedule, meeting point, activities and approvals are identical for every member; **My journey** shows only the caller's travel legs, return deadline and cost. A safe summary copies/shares only shared fields. Signing out clears the token, cached user and held invite secret, then reloads a clean sign-in page.
+11. **Local release pass** — Automated tests cover access, dates, costs, missing data, repeated votes, stale revisions and store-level conditional writes; logs carry only `requestId`, `operation`, `outcome`, `durationMs` and `revision`; this README covers setup, API, sample data, credits and AI disclosures.
+
+Board extras implemented: different-dates repair (`kind: dates` preview plus date changes through `PUT /rooms/:id/me`), weather disruption preview (`kind: weather`, deterministic exclusion of the affected destination), What-if simulator (`kind: what-if` with budget/date/weather overrides), destination details in candidate cards, safe summary, trip history page with old agreements, dashboard with My trips + join-by-link, Manage members dialog for organiser removals, and profile name editing (`PATCH /profile`).
+
+## Architecture
+
+```
+Data/        packages.ts (5 destination packages + catalogueVersion), users.ts (6 dev accounts), sample.ts (sample scenario)
+Shared/      types.ts (domain + API views), schemas.ts (Zod), dates.ts, money.ts
+Server/src/  app.ts (Hono app factory + logging/error/CORS middleware)
+             lambda.ts (handle(app) stub for the deploy pass), dev.ts (Bun local server)
+             auth/tokens.ts (dev JWT issuer/verifier)
+             store/Store.ts, MemoryStore.ts, JsonFileStore.ts
+             algorithms/planner.ts (pure feasibility, split, scoring, repair ranking, schedule)
+             lib/projection.ts (shared vs private views, candidate projection, repair diff)
+             domain/room.ts (status, archive, member departure mutation)
+             routes/ (me, rooms, invites, preferences, preview, proposals, votes, leave, dev)
+             test/ (10 files, 62 tests)
+Client/src/  React + Vite + TypeScript + react-router + Zod forms
+             pages/ (SignIn, Dashboard, CreateRoom, JoinRoom, Room, Preferences, ComparePlans,
+                     VotePanel, PlanChanges, Itinerary, History, Settings)
+             components/ (InvitePanel, ManageMembersDialog, CandidateCard, WhatIfSimulator, Shell, ui)
+             lib/ (api, session, roomData, format), context/AuthContext.tsx
+```
+
+Rules kept from the plan:
+
+- Guards live at the API boundary (Zod parsing, membership, organiser check, supported catalogue options, room-window dates). `planner.ts` is pure and takes plain inputs.
+- One `Store` interface; `updateRoom(roomId, expectedRevision, mutator)` is the single conditional write. `MemoryStore` checks, mutates and commits synchronously; `JsonFileStore` serializes writes through one queue and persists via temp-file + rename; a throwing mutator leaves stored state untouched. Store-level tests prove exactly one of two same-revision writes succeeds on both stores.
+- `GET /rooms/:id` is a shared projection only. Personal data never passes through it. `GET /rooms/:id/me` and preview responses include only the caller's own estimate and are sent with `Cache-Control: no-store` (all `/api` responses are `no-store`).
+- Server code uses only standard Node/Web APIs (`node:crypto`, `node:fs`) plus Hono/Zod; no Bun-only APIs in `Server/src`.
+- `Server/src` is bundled for Lambda later via `esbuild`; `lambda.ts` currently uses `JsonFileStore` only as a stub.
+
+### Design choices worth knowing
+
+- **`Proposal.plan` / `Agreement.plan` snapshot.** The locked data shapes had `terms` and shared fields, which cannot rebuild a personal estimate or repair diff after votes advance the room revision. Each proposal/agreement stores the chosen `PlanChoice` internally so quotes and diffs are deterministic. Projections explicitly strip it; it never reaches shared responses.
+- **Error codes.** Non-members receive `404 room_not_found` on member-only routes so strangers cannot learn a room exists by guessing IDs; members lacking the organiser role receive `403 forbidden`. Validation is `400 validation_error` with field issues; stale revision/proposal and seat races are `409`; invite invalid/expired/closed are `403`; full room / room not open are `409`.
+- **Money.** Integer paise everywhere in the backend. Shared fixed costs split with deterministic remainder allocation: first `members` in room order get the extra paise. `splitSharedPaise` is tested.
+- **Scoring.** `score = 0.50 * average interest match + 0.30 * lowest interest match + 0.20 * average budget left`. Interest match is matched selected interests / selected interests per member. Feasible means every active member has an answer, travel fits dates/origins/firm needs/return buffers, stay capacity covers active members, and each member's total is `<= budgetPaise` (equal passes). Missing return legs or non-positive rates exclude the route; nothing is guessed.
+- **Repairs.** Search is flexible over sub-windows of the room window for budget/cancellation/weather, fixed for compare/what-if/dates. Ranking: same destination, more retained activities, fewer date/route changes, lower group cost, higher score. Baseline is the current agreement, else the latest historical agreement, else the active proposal. Preview always reads only.
+- **Weather disruption.** Deterministic: a `disruption` override removes the affected destination from consideration; the same repair ranking picks the alternative. (The planner also has an `outdoor` flag on activities for future partial weakening, not used by v1 disruption.)
+- **Dates.** `kind: dates` previews a different window without writing. Saving changed member date limits goes through `PUT /rooms/:id/me`, which clears votes and marks review like a budget change. Editing the room's own window after creation is not implemented in v1 (out of scope for the local pass).
+- **Invites after leave.** Leaving decrements `size` by one (`size = max(members.length, size - 1)`) and closes the invite. A full room that loses a member becomes `size = members.length`, so the seat cannot reopen and a new invite returns `409 room_full`.
+- **Leave rules.** The organiser cannot leave once a plan is being voted on, agreed or reviewed (`409 organiser_cannot_leave`), and cannot remove themselves. Manage members reuses the cancellation path.
+- **Previews and proposing.** A proposal must name a candidate the server can regenerate from the room's real state and window. What-if-only or out-of-window candidates are rejected with `409 candidate_unavailable`.
+
+## API examples
+
+Base URL `http://localhost:3001/api`. All routes except dev sign-in/users require `Authorization: Bearer <token>`.
+
+```bash
+# 1. Sign in as a dev account
+curl -s -X POST http://localhost:3001/api/dev/sign-in \
+  -H "Content-Type: application/json" -d '{"userId":"rahul"}'
+
+# 2. Create a room (idempotent on organiser + creationRequestId)
+curl -s -X POST http://localhost:3001/api/rooms \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Winter Escape","startDate":"2026-12-24","endDate":"2026-12-28","size":6,"destination":"Mussoorie","creationRequestId":"demo-001"}'
+
+# 3. Issue an invite (organiser only; secret is returned once)
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/invites -H "Authorization: Bearer $TOKEN"
+
+# 4. Preview then join with the returned secret
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/invite-preview \
+  -H "Authorization: Bearer $SNEHA_TOKEN" -H "Content-Type: application/json" -d '{"secret":"..."}'
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/join \
+  -H "Authorization: Bearer $SNEHA_TOKEN" -H "Content-Type: application/json" -d '{"secret":"..."}'
+
+# 5. Save private preferences (expectedRevision is required)
+curl -s -X PUT http://localhost:3001/api/rooms/$ROOM/me \
+  -H "Authorization: Bearer $SNEHA_TOKEN" -H "Content-Type: application/json" \
+  -d '{"expectedRevision":4,"origin":"Mumbai","earliestDeparture":"2026-12-24","latestReturn":"2026-12-28","budgetPaise":900000,"interests":["mountain-walk","cafe-hopping","local-food"],"firmNeeds":[]}'
+
+# 6. Compare feasible trips (pure read)
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/preview \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"expectedRevision":15,"kind":"compare"}'
+
+# 7. Propose the best-fit candidate, then vote
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/proposals \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"candidateId":"cand_...","catalogueVersion":"cat-2026-12-18.1","expectedRevision":15}'
+curl -s -X PUT http://localhost:3001/api/rooms/$ROOM/vote \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"proposalId":"prop_...","decision":"approve","expectedRevision":16}'
+
+# 8. Budget repair preview after saving a lower budget, and cancellation preview/leave
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/preview \
+  -H "Authorization: Bearer $SNEHA_TOKEN" -H "Content-Type: application/json" \
+  -d '{"expectedRevision":23,"kind":"budget"}'
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/preview \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"expectedRevision":34,"kind":"cancellation","overrides":{"memberId":"rohan"}}'
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/leave -H "Authorization: Bearer $ROHAN_TOKEN"
+
+# 9. Private view, weather simulation, what-if and safe shared view
+curl -s http://localhost:3001/api/rooms/$ROOM/me -H "Authorization: Bearer $TOKEN"
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/preview \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"expectedRevision":15,"kind":"weather","overrides":{"weather":{"destinationId":"mussoorie","severity":"disruption"}}}'
+curl -s -X POST http://localhost:3001/api/rooms/$ROOM/preview \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"expectedRevision":15,"kind":"what-if","overrides":{"budgetPaise":400000,"dateWindow":{"start":"2026-12-24","end":"2026-12-27"}}}'
+```
+
+Error bodies are `{ "error": "<code>", "message": "...", "issues"?: [...] }` plus `currentRevision` on stale-revision conflicts.
+
+## Sample data and expected numbers
+
+`Data/users.ts` has six dev accounts. `Data/sample.ts` has their sample answers for 24–28 Dec 2026:
+
+| Account | Origin | Budget | Sample interests / firm needs |
+|---|---|---|---|
+| Rahul (organiser) | Pune | ₹10,000 | mountain-walk, bonfire, cafe-hopping; no-overnight-bus |
+| Sneha | Mumbai | ₹9,000 | mountain-walk, cafe-hopping, local-food |
+| Rohan | Delhi | ₹10,000 | mountain-walk, sunrise-point, stargazing; no-overnight-bus |
+| Aditi | Pune | ₹8,000 | mountain-walk, bonfire, stargazing |
+| Karan | Mumbai | ₹9,500 | mountain-walk, cafe-hopping, local-food; no-late-arrival |
+| Meera | Delhi | ₹9,500 | mountain-walk, sunrise-point, local-food |
+
+`Data/packages.ts` has five seeded destination packages: Mussoorie, Rishikesh, Jaipur, Manali, Goa. These are constructed so the playbook sample numbers derive from the data and are pinned in tests (`Server/test/money.test.ts`, `Server/test/repair.test.ts`), never hardcoded in the planner:
+
+- Compare (full 24–28 Dec window): **Mussoorie ₹49,600** (best fit, Oakwood Ridge Resort) and **Rishikesh ₹41,000** (cheaper alternative). Jaipur is feasible at ₹45,200; Manali and Goa fail sample budgets/firm needs.
+- Per person on Mussoorie: Pune ₹7,200, Mumbai/Delhi ₹8,800. Rishikesh: Pune ₹6,000, Mumbai ₹7,200, Delhi ₹7,300.
+- Budget repair: Sneha lowers ₹9,000 to **₹6,500**. Repaired plan returns 27 Dec, switches to Pinewood Lodge (shared stay + local travel **₹13,800 ÷ 6 = ₹2,300**), uses the Mumbai saver bus (**₹3,000**) plus extras (**₹1,200**) = **₹6,500**; the mountain walk and all four activities are retained. Removing the cheaper route makes the planner return no solution.
+- Cancellation: Rohan leaves 6 → 5. Old plan repriced for five would be ₹13,800 ÷ 5 = **₹2,760**, Sneha **₹6,960** (₹460 over). Repaired plan uses the five-person Deodar Cottage stay **₹11,500 ÷ 5 = ₹2,300**, bringing Sneha back to **₹6,500**. Five fresh approvals confirm it.
+- No-fit path: removing the five-person stays from the catalogue turns a cancellation into **Needs review** with no solution reasons that name no one, old agreement kept in history.
+
+You can also demo through the UI: `bun run dev`, create a room as Rahul, invite via the link, join in another tab as Sneha, save preferences in `Preferences` (or call the API for the rest with `Data/sample.ts` values), then follow Compare → Vote → Itinerary → preferences budget change → PlanChanges → propose → approve all → Rohan leaves → PlanChanges → propose → approve all five → Itinerary/History.
+
+## Privacy, security and logs
+
+- `userId` comes only from verified token claims. Body fields like `userId`/`organiserId` are ignored/stripped by boundary parsing.
+- Shared `GET /rooms/:id` excludes `answers`, invite hash, `perPersonPaise`, `personal`, `plan` and other members' votes/comments. It includes the member roster names and shared events/log, which both serve the room and manage-members UI.
+- `GET /rooms/:id/me` returns only the caller's preference, their own current/previous/proposal estimates and their own vote summary; `Cache-Control: no-store` on every API response.
+- Invite secrets are high-entropy random, sent in request bodies only, stored as hash + expiry, held in URL fragment then stripped to sessionStorage only while a signed-out visitor signs in, and cleared on redemption/expiry/sign-out.
+- Logs are structured JSON lines with `requestId`, `operation`, `outcome`, `durationMs` and optional `revision` only. No tokens, invite secrets, bodies, room names, person names, budgets or costs. A test serialises the captures from a full flow and asserts none of those appear. `X-Request-Id` response header matches the log entry.
+- Every read checks token expiry (verifying JWT `exp` on each request) and membership. Removed/leaver accounts get `404` on room, personal, preview and vote routes.
+- Client sessions live in per-tab `sessionStorage`; sign-out clears all `squadtrip.*` keys and replaces the page state. Client room/personal loaders refetch when revisions differ.
+
+## Tests
+
+`bun test` currently runs **62 tests / ~2000 assertions across 10 files**:
+
+| File | Covers |
+|---|---|
+| `auth.test.ts` | dev accounts, distinct IDs, 401 for missing/malformed/tampered/wrong-scope/expired tokens, profile update, no-store |
+| `rooms.test.ts` | idempotent create, conflicting reuse, concurrent double-tap, opaque IDs, stranger blocked on all member routes, validation, shared projection |
+| `invites-join.test.ts` | organiser-only issue, hashed storage, replace revokes old, preview returns name only, expiry, idempotent join, full room, last-seat race exactly one winner |
+| `concurrency.test.ts` | store-level same-revision race on MemoryStore and JsonFileStore, throwing mutator leaves state unchanged, atomic create |
+| `preferences.test.ts` | private answers absent from shared view, reply states 1..6, 5/6 waiting, 6/6 ready, edit keeps count, stale 409, validation 400, own-data retrieval |
+| `money.test.ts` | rupee decimal string <-> paise, sample totals derived, candidate ID versioning, equal-to-limit passes, remainder split, missing return/rate exclusion, overnight bus/late arrival exclusion, date windows, capacity, budget repair, cancellation sample, weather, single-card dedup |
+| `preview.test.ts` | compare cards, caller-only estimates, pure read proof, stale revision, single-card, generic no-solution, what-if no writes |
+| `proposals-votes.test.ts` | organiser-only propose, server recalculation, vote binding, idempotent repeat, changes request blocks, all-approve snapshot, immutable agreement, new proposal clears votes + archives history, stale proposal 409 |
+| `repair.test.ts` | full budget repair flow with exact sample diffs/shortfalls, no-saver refusal, full cancellation flow with ₹460→₹6,500 repricing, no-fit needs review, dates preview, weather preview, manage members/leave restrictions |
+| `itinerary-logs.test.ts` | two-account shared/personal views, no cross-budget leakage, token expiry on read, log field whitelist and sanitisation, request-id header match |
+
+## Credits and AI disclosures
+
+- Source spec: **SquadTrip — Winter Hacks Team Playbook** (`SquadTrip_Two_Person_Playbook.pdf`, 11 steps) plus the architecture board linked in the handoff plan and the handoff plan itself (`squadtrip-v1-plan.md`).
+- Stack: React 18, Vite 6, React Router 6, Zod, Hono 4, `@hono/aws-lambda`, Bun 1.4 runtime/test runner, TypeScript 5.9.
+- **AI disclosure:** the code, tests, seeded catalogue numbers and this README were generated by an AI coding agent (OpenCode with DeepSeek V4.1 Flash Fast) in a single build session from the playbook and plan, with automated tests and live browser verification in Brave. No human wrote or reviewed the implementation line by line in this session. All prices/data are fictional and need human review before any public demo or deploy. Do not present the AI-generated code as hand-written.
+- No paid APIs, external datasets, maps, Bedrock, live fares, payments or booking integrations are used.
+
+## Known limits (v1 local release pass)
+
+- No real AWS deployment; `lambda.ts` is a deploy-shaped stub that still uses the local JSON-file store. A DynamoDB `DynamoStore`, SAM template, Cognito hosted login and Amplify config remain for the deploy pass.
+- `JsonFileStore` serializes concurrent writes within one process only; it is not safe against multiple server processes writing the same file. Deploy uses DynamoDB conditional writes instead.
+- No websockets/push. Other browsers update on refresh, window focus or navigating back to the room.
+- Room date window itself cannot be edited after creation; dates repair is previewed via `kind: dates` and persisted through each member's private date limits via `PUT /rooms/:id/me`.
+- No ownership transfer; organiser cannot leave while a vote/agreement/review is active and cannot remove themselves. A room left without members would have no organiser.
+- Weather disruption is deterministic destination exclusion; the `outdoor` activity flag is present for future partial weakening but not used in v1.
+- `Proposal.plan` / `Agreement.plan` are additive internal fields beyond the handoff's locked shapes, needed for deterministic estimates/diffs; projections exclude them.

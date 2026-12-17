@@ -266,7 +266,7 @@ describe('09 handle a cancellation', () => {
       ['GET', `/rooms/${roomId}`, undefined],
       ['GET', `/rooms/${roomId}/me`, undefined],
       ['POST', `/rooms/${roomId}/preview`, { expectedRevision: left.data.revision, kind: 'cancellation' }],
-      ['PUT', `/rooms/${roomId}/vote`, { proposalId: repaired.proposalId, decision: 'approve', expectedRevision: left.data.revision }],
+      ['PUT', `/rooms/${roomId}/vote`, { proposalId: repaired.proposed.proposalId, decision: 'approve', expectedRevision: left.data.revision }],
     ] as const) {
       const denied = await call(app, tokens.rohan, method, path, body);
       expect(denied.status).toBe(404);
