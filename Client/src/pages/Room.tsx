@@ -241,7 +241,7 @@ export default function Room() {
                 <div className="chips">
                   {missing.map((member) => (
                     <span key={member.userId} className="person-chip">
-                      <Avatar name={member.name} size="xs" />
+                      <Avatar name={member.name} avatarId={member.avatarId} size="xs" />
                       {member.name}
                     </span>
                   ))}
@@ -454,7 +454,7 @@ export default function Room() {
               {room.members.map((member) => (
                 <li key={member.userId} className="member-row">
                   <div className="member-main">
-                    <Avatar name={member.name} size="md" />
+                    <Avatar name={member.name} avatarId={member.avatarId} size="md" />
                     <div>
                       <strong>
                         {member.name}

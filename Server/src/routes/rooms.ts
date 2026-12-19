@@ -5,7 +5,7 @@ import type { AppDeps, AppEnv } from '../context';
 import { deriveRoomId } from '../lib/ids';
 import { projectRoom, projectRoomSummary } from '../lib/projection';
 import { AppError } from '../lib/errors';
-import { nowIso, parseBody, requireMemberRoom, resolveMemberNames, resolveName, setRevision } from './helpers';
+import { nowIso, parseBody, requireMemberRoom, resolveMemberIdentities, resolveName, setRevision } from './helpers';
 
 export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
   api.get('/rooms/public', async (c) => {
@@ -86,9 +86,9 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     const userId = c.get('userId');
     const roomId = c.req.param('id');
     const room = await requireMemberRoom(deps.store, roomId, userId);
-    const memberNames = await resolveMemberNames(deps.store, room.members);
+    const memberIdentities = await resolveMemberIdentities(deps.store, room.members);
     setRevision(c, room.revision);
     c.header('Cache-Control', 'no-store');
-    return c.json(projectRoom(room, userId, { catalogue: deps.catalogue, memberNames, nowIso: nowIso(deps) }));
+    return c.json(projectRoom(room, userId, { catalogue: deps.catalogue, memberIdentities, nowIso: nowIso(deps) }));
   });
 }

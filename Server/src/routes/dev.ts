@@ -4,7 +4,7 @@ import { DEV_USERS } from '../../../Data/users';
 import { signDevToken } from '../auth/tokens';
 import type { AppDeps, AppEnv } from '../context';
 import { AppError } from '../lib/errors';
-import { parseBody, resolveName } from './helpers';
+import { parseBody } from './helpers';
 
 export function registerDevRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   app.get('/api/dev/users', (c) => {
@@ -17,14 +17,15 @@ export function registerDevRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const body = await parseBody(c, DevSignInSchema);
     const devUser = DEV_USERS.find((user) => user.userId === body.userId);
     if (!devUser) throw new AppError(401, 'unknown_user', 'Choose one of the dev accounts.');
-    const name = await resolveName(deps.store, devUser.userId);
+    const profile = await deps.store.getProfile(devUser.userId);
+    const name = profile?.name ?? devUser.name;
     const signed = signDevToken(
       { userId: devUser.userId, name },
       { secret: deps.jwtSecret, ttlSeconds: deps.tokenTtlSeconds, now: deps.now() },
     );
     return c.json({
       token: signed.token,
-      user: { userId: devUser.userId, name },
+      user: { userId: devUser.userId, name, avatarId: profile?.avatarId },
       expiresAt: signed.expiresAt,
     });
   });

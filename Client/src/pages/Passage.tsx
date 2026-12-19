@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Compass, MapPin, Pause, Play, Plus } from 'lucide-react';
+import { Compass, MapPin, Plus } from 'lucide-react';
 import { PACKAGES } from '../../../Data/packages';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Button, Dialog } from '../components/ui';
@@ -13,28 +13,12 @@ import '../styles/passage.css';
 export default function Passage({ showPassage }: { showPassage: boolean }) {
   const { user } = useAuth();
   const [dialog, setDialog] = useState<'join' | 'find' | null>(null);
-  const [paused, setPaused] = useState(() => {
-    try {
-      return localStorage.getItem('passage-paused') === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  function toggleMotion() {
-    setPaused(!paused);
-    try {
-      localStorage.setItem('passage-paused', String(!paused));
-    } catch {
-      // The control still works when browser storage is blocked.
-    }
-  }
 
   return (
     <>
       {showPassage ? (
         <div className="passage travel-theme">
-          <TravelScene paused={paused || !!dialog} />
+          <TravelScene paused={!!dialog} />
           <h1>SquadTrip</h1>
           <div className="passage-actions">
             <button className="passage-join" onClick={() => setDialog('join')} aria-haspopup="dialog">
@@ -62,12 +46,8 @@ export default function Passage({ showPassage }: { showPassage: boolean }) {
             </Link>
           </div>
           <div className="passage-tools">
-            <button onClick={toggleMotion} title={paused ? 'Play animations' : 'Pause animations'}
-              aria-label={paused ? 'Play animations' : 'Pause animations'}>
-              {paused ? <Play size={19} /> : <Pause size={19} />}
-            </button>
-            <Link to="/settings" aria-label="Edit profile" title={user?.name}>
-              <Avatar name={user?.name ?? ''} size="md" />
+            <Link to="/settings" aria-label="Open profile" title={user?.name}>
+              <Avatar name={user?.name ?? ''} avatarId={user?.avatarId ?? 'explorer'} size="md" />
             </Link>
           </div>
         </div>

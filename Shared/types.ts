@@ -117,7 +117,16 @@ export type Room = {
   updatedAt: string;
 };
 
-export type UserProfile = { userId: string; name: string };
+export const PROFILE_AVATARS = ['explorer', 'navigator', 'fox', 'elephant', 'sketcher', 'storyteller', 'peacock', 'tiger'] as const;
+export type ProfileAvatar = (typeof PROFILE_AVATARS)[number];
+export type CompletedTrip = { roomId: string; name: string; destinationId: string; destinationName: string; startDate: string; endDate: string };
+export type UserProfile = {
+  userId: string;
+  name: string;
+  avatarId?: ProfileAvatar;
+  bio?: string;
+  completedTrips?: CompletedTrip[];
+};
 
 export type PreviewOverrides = {
   budgetPaise?: Paise; // what-if / budget (applies to the caller unless saved)
@@ -208,7 +217,7 @@ export type PreviewResponse = {
   note?: string;
 };
 
-export type MemberView = { userId: string; name: string; isOrganiser: boolean; replied: boolean };
+export type MemberView = { userId: string; name: string; avatarId?: ProfileAvatar; isOrganiser: boolean; replied: boolean };
 
 export type ProposalView = {
   proposalId: string;
@@ -273,6 +282,7 @@ export type RoomSummary = {
   status: RoomStatus;
   revision: number;
   destination?: string;
+  confirmedTrip?: Omit<CompletedTrip, 'roomId' | 'name' | 'destinationName'>;
   role: 'organiser' | 'member';
   updatedAt: string;
 };
@@ -288,8 +298,8 @@ export type RoomMeView = {
   previous: (TripperEstimateView & { agreementId: string; destinationId: string; destinationName: string; startDate: string; endDate: string }) | null;
 };
 
-export type MeView = { userId: string; name: string; scope: string };
-export type DevUserView = { userId: string; name: string };
+export type MeView = UserProfile & { scope: string };
+export type DevUserView = Pick<UserProfile, 'userId' | 'name' | 'avatarId'>;
 export type SignInResponse = { token: string; user: DevUserView; expiresAt: string };
 export type CreateRoomResponse = { roomId: string; revision: number };
 export type InviteResponse = { secret: string; expiresAt: string };

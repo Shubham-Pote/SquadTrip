@@ -19,7 +19,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import type { RoomStatus } from '../../../Shared/types';
+import type { ProfileAvatar, RoomStatus } from '../../../Shared/types';
+import { characterImage } from '../lib/profileArtwork';
 
 /* ---------- Button ---------- */
 
@@ -289,7 +290,8 @@ function avatarTint(name: string): (typeof AVATAR_TINTS)[number] {
   return AVATAR_TINTS[sum % AVATAR_TINTS.length];
 }
 
-export function Avatar({ name, size = 'md', className }: { name: string; size?: AvatarSize; className?: string }) {
+export function Avatar({ name, avatarId, size = 'md', className }: { name: string; avatarId?: ProfileAvatar; size?: AvatarSize; className?: string }) {
+  if (avatarId) return <img className={['avatar', 'avatar-character', `avatar-${size}`, className ?? ''].filter(Boolean).join(' ')} src={characterImage(avatarId)} alt="" />;
   const initial = name.trim().charAt(0).toUpperCase() || '?';
   return (
     <span className={['avatar', `avatar-${size}`, `avatar-tint-${avatarTint(name)}`, className ?? ''].filter(Boolean).join(' ')} aria-hidden="true">

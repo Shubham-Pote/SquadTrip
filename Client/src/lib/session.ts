@@ -1,4 +1,4 @@
-import type { DevUserView } from '../../../Shared/types';
+import { PROFILE_AVATARS, type DevUserView } from '../../../Shared/types';
 
 // sessionStorage is per-tab, so two tabs can act as two accounts at the same time.
 const TOKEN_KEY = 'squadtrip.token';
@@ -21,7 +21,7 @@ export function getStoredUser(): DevUserView | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<DevUserView>;
     return typeof parsed.userId === 'string' && typeof parsed.name === 'string'
-      ? { userId: parsed.userId, name: parsed.name }
+      ? { userId: parsed.userId, name: parsed.name, avatarId: parsed.avatarId && PROFILE_AVATARS.includes(parsed.avatarId) ? parsed.avatarId : undefined }
       : null;
   } catch {
     return null;

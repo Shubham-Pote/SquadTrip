@@ -8,7 +8,7 @@ type AuthContextValue = {
   loading: boolean;
   signIn: (userId: string) => Promise<DevUserView>;
   signOut: () => void;
-  updateUserName: (name: string) => void;
+  updateUserProfile: (profile: DevUserView) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     apiRequest<MeView>('GET', '/me')
       .then((me) => {
         if (cancelled) return;
-        const next: DevUserView = { userId: me.userId, name: me.name };
+        const next: DevUserView = { userId: me.userId, name: me.name, avatarId: me.avatarId };
         setStoredUser(next);
         setUser(next);
       })
@@ -67,18 +67,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.replace('/signin');
   }, []);
 
-  const updateUserName = useCallback((name: string) => {
+  const updateUserProfile = useCallback((profile: DevUserView) => {
     setUser((previous) => {
-      if (!previous) return previous;
-      const next = { ...previous, name };
+      if (!previous || previous.userId !== profile.userId) return previous;
+      const next = { userId: profile.userId, name: profile.name, avatarId: profile.avatarId };
       setStoredUser(next);
       return next;
     });
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signOut, updateUserName }),
-    [user, loading, signIn, signOut, updateUserName],
+    () => ({ user, loading, signIn, signOut, updateUserProfile }),
+    [user, loading, signIn, signOut, updateUserProfile],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

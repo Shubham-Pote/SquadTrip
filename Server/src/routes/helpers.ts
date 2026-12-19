@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { z } from 'zod';
-import type { Room } from '../../../Shared/types';
+import type { DevUserView, Room } from '../../../Shared/types';
 import { DEV_USERS } from '../../../Data/users';
 import type { AppDeps, AppEnv } from '../context';
 import { AppError } from '../lib/errors';
@@ -49,9 +49,12 @@ export async function resolveName(store: Store, userId: string): Promise<string>
   return DEV_USERS.find((user) => user.userId === userId)?.name ?? userId;
 }
 
-export async function resolveMemberNames(store: Store, memberIds: string[]): Promise<Record<string, string>> {
+export async function resolveMemberIdentities(store: Store, memberIds: string[]): Promise<Record<string, DevUserView>> {
   const entries = await Promise.all(
-    memberIds.map(async (memberId) => [memberId, await resolveName(store, memberId)] as const),
+    memberIds.map(async (userId) => {
+      const profile = await store.getProfile(userId);
+      return [userId, { userId, name: profile?.name ?? DEV_USERS.find(user => user.userId === userId)?.name ?? userId, avatarId: profile?.avatarId }] as const;
+    }),
   );
   return Object.fromEntries(entries);
 }

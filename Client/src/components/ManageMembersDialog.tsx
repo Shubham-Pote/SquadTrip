@@ -51,7 +51,7 @@ export function ManageMembersDialog({
           return (
             <li key={member.userId} className="member-row">
               <div className="member-main">
-                <Avatar name={member.name} size="md" />
+                <Avatar name={member.name} avatarId={member.avatarId} size="md" />
                 <div>
                   <strong>
                     {member.name}

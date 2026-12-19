@@ -4,6 +4,7 @@ import type {
   BaselineSummaryView,
   CandidateView,
   ChangeView,
+  DevUserView,
   MemberView,
   Paise,
   PlanChoice,
@@ -98,12 +99,13 @@ export function projectProposal(proposal: Proposal, catalogue: Catalogue): Propo
 export function projectRoom(
   room: Room,
   callerId: string,
-  options: { catalogue: Catalogue; memberNames: Record<string, string>; nowIso: string },
+  options: { catalogue: Catalogue; memberIdentities: Record<string, DevUserView>; nowIso: string },
 ): RoomView {
-  const { catalogue, memberNames, nowIso } = options;
+  const { catalogue, memberIdentities, nowIso } = options;
   const members: MemberView[] = room.members.map((userId) => ({
     userId,
-    name: memberNames[userId] ?? userId,
+    name: memberIdentities[userId]?.name ?? userId,
+    avatarId: memberIdentities[userId]?.avatarId,
     isOrganiser: userId === room.organiserId,
     replied: Boolean(room.answers[userId]),
   }));
@@ -154,6 +156,9 @@ export function projectRoomSummary(room: Room, callerId: string): RoomSummary {
     revision: room.revision,
     destination: room.destination,
     role: callerId === room.organiserId ? 'organiser' : 'member',
+    confirmedTrip: room.status === 'confirmed' && room.agreement ? {
+      destinationId: room.agreement.destinationId, startDate: room.agreement.startDate, endDate: room.agreement.endDate,
+    } : undefined,
     updatedAt: room.updatedAt,
   };
 }

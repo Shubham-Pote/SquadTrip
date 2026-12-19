@@ -202,7 +202,7 @@ export default function ComparePlans() {
             <div className="chips pending-chips">
               {missing.map((member) => (
                 <span key={member.userId} className="person-chip">
-                  <Avatar name={member.name} size="xs" />
+                  <Avatar name={member.name} avatarId={member.avatarId} size="xs" />
                   {member.name}
                 </span>
               ))}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { signDevToken } from '../src/auth/tokens';
-import { call, makeTestApp, signIn } from './helpers';
+import { call, confirmBestComparePlan, createRoom, getRoom, makeTestApp, setupSampleRoom, signIn } from './helpers';
 
 describe('01 sign in and dev tokens', () => {
   test('lists six dev accounts and returns distinct IDs per sign-in', async () => {
@@ -92,5 +92,45 @@ describe('01 sign in and dev tokens', () => {
     });
     const signed = (await nextSignIn.json()) as { user: { name: string } };
     expect(signed.user.name).toBe('Rahul S.');
+  });
+
+  test('journal identity edits preserve other fields and only the public avatar reaches members', async () => {
+    const { app } = makeTestApp();
+    const { roomId, tokens } = await setupSampleRoom(app);
+    const [avatar, bio] = await Promise.all([
+      call(app, tokens.rahul, 'PATCH', '/profile', { avatarId: 'fox' }),
+      call(app, tokens.rahul, 'PATCH', '/profile', { bio: 'A private travel note.' }),
+    ]);
+    expect(avatar.status).toBe(200);
+    expect(bio.status).toBe(200);
+    expect((await call(app, tokens.rahul, 'PATCH', '/profile', { avatarId: 'invalid' })).status).toBe(400);
+    expect((await call(app, tokens.rahul, 'GET', '/me')).data).toMatchObject({ avatarId: 'fox', bio: 'A private travel note.' });
+    const room = await getRoom(app, tokens.sneha, roomId);
+    expect(room.members.find((member: {userId: string}) => member.userId === 'rahul')).toMatchObject({ avatarId: 'fox' });
+    expect(JSON.stringify(room)).not.toContain('A private travel note.');
+    const nextToken = await signIn(app, 'rahul');
+    expect((await call(app, nextToken, 'GET', '/me')).data.avatarId).toBe('fox');
+  });
+
+  test('a confirmed past trip can be recorded once by its member and grants a private stamp', async () => {
+    const { app, clock } = makeTestApp();
+    const { roomId, tokens } = await setupSampleRoom(app);
+    await confirmBestComparePlan(app, tokens, roomId);
+    expect((await call(app, tokens.rahul, 'PATCH', '/profile', { completeTripId: roomId })).status).toBe(400);
+    clock.set('2027-01-01T10:00:00.000Z');
+    const rahul = await signIn(app, 'rahul');
+    const meera = await signIn(app, 'meera');
+    const privateRoom = await createRoom(app, rahul);
+    expect((await call(app, meera, 'PATCH', '/profile', { completeTripId: privateRoom.roomId })).status).toBe(404);
+    const [first, second] = await Promise.all([
+      call(app, rahul, 'PATCH', '/profile', { completeTripId: roomId }),
+      call(app, rahul, 'PATCH', '/profile', { completeTripId: roomId }),
+    ]);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    const profile = (await call(app, rahul, 'GET', '/me')).data;
+    expect(profile.completedTrips).toHaveLength(1);
+    expect(profile.completedTrips[0]).toMatchObject({ roomId, destinationId: 'mussoorie' });
+    expect((await call(app, meera, 'GET', '/me')).data.completedTrips).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DECISIONS, ORIGINS, PREVIEW_KINDS, ROOM_STATUSES } from './types';
+import { DECISIONS, ORIGINS, PREVIEW_KINDS, PROFILE_AVATARS, ROOM_STATUSES } from './types';
 import { diffDaysIso, isValidIsoDate } from './dates';
 import { MAX_BUDGET_PAISE } from './money';
 
@@ -101,6 +101,11 @@ export const VoteSchema = z.object({
   expectedRevision: z.number().int().positive(),
 });
 
-export const ProfilePatchSchema = z.object({ name: z.string().trim().min(1, 'Name is required').max(60, 'Keep the name under 60 characters') });
+export const ProfilePatchSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(60, 'Keep the name under 60 characters').optional(),
+  avatarId: z.enum(PROFILE_AVATARS).optional(),
+  bio: z.string().trim().max(180, 'Keep your bio under 180 characters').optional(),
+  completeTripId: z.string().trim().min(1).max(200).optional(),
+}).strict().refine((body) => Object.values(body).some(value => value !== undefined), 'Choose a profile field to update');
 
 export const DevSignInSchema = z.object({ userId: z.string().trim().min(1).max(100) });

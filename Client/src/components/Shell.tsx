@@ -30,7 +30,7 @@ export function ProtectedShell({ showPassage }: { showPassage: boolean }) {
     return <Navigate to={`/signin?next=${next}`} replace />;
   }
 
-  const immersive = (showPassage && location.pathname === '/') || location.pathname === '/rooms/new';
+  const immersive = (showPassage && location.pathname === '/') || location.pathname === '/rooms/new' || location.pathname === '/settings';
   const trips = location.pathname === '/' || location.pathname === '/trips';
   const navClass = ({ isActive }: { isActive: boolean }) => `topnav-link ${isActive ? 'active' : ''}`;
 
@@ -51,11 +51,11 @@ export function ProtectedShell({ showPassage }: { showPassage: boolean }) {
                 </Link>
                 <NavLink to="/settings" className={navClass}>
                   <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Settings</span>
+                  <span>Profile</span>
                 </NavLink>
               </nav>
               <div className="topbar-user">
-                <Avatar name={user.name} size="sm" />
+                <Link to="/settings" aria-label="Open profile"><Avatar name={user.name} avatarId={user.avatarId ?? 'explorer'} size="sm" /></Link>
                 <span className="user-name">{user.name}</span>
                 <Button variant="subtle" size="sm" onClick={signOut}>
                   Sign out

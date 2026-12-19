@@ -40,25 +40,6 @@
   z-index: 2;
 }
 
-.creation-back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: var(--control-h);
-  padding: 6px 18px;
-  color: var(--trip-ink);
-  font-weight: 650;
-  border: 1.5px solid var(--trip-rust);
-  background: var(--travel-raised);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-inset);
-  transition: transform var(--motion-base), background var(--motion-base);
-}
-.creation-back:hover { background: var(--travel-paper); color: var(--trip-ink); text-decoration: none; transform: translateX(-3px); }
-.creation-back:active { transform: translateX(-3px) scale(.97); }
-.creation-back[aria-disabled="true"] { opacity: .6; cursor: wait; }
-
 .creation-form {
   width: 100%;
   max-width: 1240px;

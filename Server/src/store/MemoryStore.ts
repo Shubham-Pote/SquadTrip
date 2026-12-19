@@ -39,10 +39,13 @@ export class MemoryStore implements Store {
 
   async getProfile(userId: string): Promise<UserProfile | null> {
     const profile = this.profiles.get(userId);
-    return profile ? { ...profile } : null;
+    return profile ? structuredClone(profile) : null;
   }
 
-  async saveProfile(profile: UserProfile): Promise<void> {
-    this.profiles.set(profile.userId, { ...profile });
+  async updateProfile(userId: string, defaultName: string, mutate: (profile: UserProfile) => void): Promise<UserProfile> {
+    const profile = structuredClone(this.profiles.get(userId) ?? { userId, name: defaultName });
+    mutate(profile);
+    this.profiles.set(userId, profile);
+    return structuredClone(profile);
   }
 }

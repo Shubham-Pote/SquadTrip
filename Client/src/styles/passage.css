@@ -136,7 +136,7 @@
   align-items: center;
 }
 
-.passage-tools :is(button, a) {
+.passage-tools a {
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -147,8 +147,12 @@
   transition: box-shadow var(--motion-base);
 }
 
-.passage-tools .avatar { background: var(--navy); color: var(--travel-raised); }
-.passage-tools :is(button, a):hover { box-shadow: 0 0 0 3px var(--travel-gold-light); }
+.passage-tools .avatar:not(.avatar-character) { background: var(--navy); color: var(--travel-raised); }
+.passage-tools a:hover { box-shadow: 0 0 0 3px var(--travel-gold-light); }
+.passage-tools a:has(.avatar-character) { width: 56px; height: 56px; border-radius: 12px; border-color: transparent; background: transparent; }
+.passage-tools a .avatar-character { width: 52px; height: 52px; filter: drop-shadow(0 2px 1px #59371f30); transition: transform var(--motion-base); }
+.passage-tools a:has(.avatar-character):hover:not(:focus-visible) { box-shadow: none; }
+.passage-tools a:hover .avatar-character { transform: translateY(-2px); }
 .passage :focus-visible { outline-color: var(--travel-rust); outline-offset: 4px; }
 .passage .passage-actions > :focus:not(:focus-visible),
 .passage .passage-tools > :focus:not(:focus-visible) { outline: none; }
@@ -380,11 +384,13 @@
     transition: transform .55s ease-out, opacity .25s;
   }
   .passage-tools a:is(:hover,:focus-visible)::after { opacity: 1; transform: rotate(60deg); }
+  .passage-tools a:has(.avatar-character)::after { content: none; }
   .passage-tools a:active { transform: scale(.94); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .passage-tools button { display: none; }
+  .passage-tools a .avatar-character { transition: none; }
+  .passage-tools a:hover .avatar-character { transform: none; }
   .passage-scene[data-still] * { cursor: default; }
 }
 

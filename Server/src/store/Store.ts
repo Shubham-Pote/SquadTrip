@@ -17,7 +17,7 @@ export interface Store {
   updateRoom<T>(roomId: string, expectedRevision: number, mutate: (draft: Room) => T): Promise<UpdateResult<T>>;
   listRooms(): Promise<Room[]>;
   getProfile(userId: string): Promise<UserProfile | null>;
-  saveProfile(profile: UserProfile): Promise<void>;
+  updateProfile(userId: string, defaultName: string, mutate: (profile: UserProfile) => void): Promise<UserProfile>;
 }
 
 export type StoreClock = () => Date;

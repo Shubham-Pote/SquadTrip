@@ -79,14 +79,17 @@ export class JsonFileStore implements Store {
 
   async getProfile(userId: string): Promise<UserProfile | null> {
     const profile = this.readDb().profiles[userId];
-    return profile ? { ...profile } : null;
+    return profile ? structuredClone(profile) : null;
   }
 
-  async saveProfile(profile: UserProfile): Promise<void> {
+  async updateProfile(userId: string, defaultName: string, mutate: (profile: UserProfile) => void): Promise<UserProfile> {
     return this.runExclusive(() => {
       const db = this.readDb();
-      db.profiles[profile.userId] = { ...profile };
+      const profile = db.profiles[userId] ?? { userId, name: defaultName };
+      mutate(profile);
+      db.profiles[userId] = profile;
       this.writeDb(db);
+      return structuredClone(profile);
     });
   }
 }
