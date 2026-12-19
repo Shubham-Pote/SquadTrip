@@ -8,6 +8,10 @@ import { AppError } from '../lib/errors';
 import { nowIso, parseBody, requireMemberRoom, resolveMemberIdentities, resolveName, setRevision } from './helpers';
 
 export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
+  api.get('/destinations', (c) => c.json({
+    destinations: deps.catalogue.packages.map(pkg => pkg.name),
+  }));
+
   api.get('/rooms/public', async (c) => {
     c.set('operation', 'listPublicTrips');
     const rooms = await deps.store.listRooms();
@@ -38,6 +42,12 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     const destination = body.destination?.trim() ? body.destination.trim() : undefined;
     const roomId = deriveRoomId(userId, body.creationRequestId);
     const at = nowIso(deps);
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date(at));
+    if (body.startDate < today && !(await deps.store.getRoom(roomId))) {
+      throw new AppError(400, 'validation_error', 'Check the submitted fields.', {
+        issues: ['startDate: Choose today or a future start date.'],
+      });
+    }
     const organiserName = await resolveName(deps.store, userId);
     const room: Room = {
       roomId,

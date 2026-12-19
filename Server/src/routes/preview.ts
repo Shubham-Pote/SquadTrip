@@ -161,6 +161,7 @@ export function registerPreviewRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       answers,
       catalogue: deps.catalogue,
       dateMode,
+      baseline: baselinePlan,
       window,
       weather,
     });

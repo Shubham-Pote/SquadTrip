@@ -11,6 +11,17 @@ const baseBody = {
 };
 
 describe('02 create a room', () => {
+  test('accepts long trips starting today in India and rejects yesterday', async () => {
+    const { app, clock } = makeTestApp();
+    clock.set('2026-12-18T19:00:00Z');
+    const token = await signIn(app, 'rahul');
+    const trip = { ...baseBody, endDate: '2028-03-01' };
+    expect((await call(app, token, 'POST', '/rooms', { ...trip, startDate: '2026-12-18' })).status).toBe(400);
+    expect((await call(app, token, 'POST', '/rooms', { ...trip, startDate: '2026-12-19' })).status).toBe(201);
+    const places = await call(app, token, 'GET', '/destinations');
+    expect(places.data.destinations).toContain('Manali');
+  });
+
   test('creates a room with an opaque ID, revision 1, collecting status and organiser from token', async () => {
     const { app } = makeTestApp();
     const token = await signIn(app, 'rahul');

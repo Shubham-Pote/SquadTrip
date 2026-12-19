@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { SAMPLE_ROOM } from '../../Data/sample';
 import { call, createRoom, getRoom, issueInvite, joinRoom, makeTestApp, signIn } from './helpers';
 
 describe('03 share an invitation and 04 join the room', () => {
@@ -31,10 +32,12 @@ describe('03 share an invitation and 04 join the room', () => {
     const oldPreview = await call(app, sneha, 'POST', `/rooms/${roomId}/invite-preview`, { secret: oldSecret });
     expect(oldPreview.status).toBe(200);
     expect(oldPreview.data).toEqual({ name: 'Winter Escape' });
+    const details = await call(app, sneha, 'POST', `/rooms/${roomId}/invite-preview`, { secret: oldSecret, details: true });
+    expect(details.data).toEqual({ ...SAMPLE_ROOM, host: 'Rahul', memberCount: 1, alreadyMember: false });
 
     const newSecret = await issueInvite(app, rahul, roomId);
     expect(newSecret).not.toBe(oldSecret);
-    const oldAfterReplace = await call(app, sneha, 'POST', `/rooms/${roomId}/invite-preview`, { secret: oldSecret });
+    const oldAfterReplace = await call(app, sneha, 'POST', `/rooms/${roomId}/invite-preview`, { secret: oldSecret, details: true });
     expect(oldAfterReplace.status).toBe(403);
     expect(oldAfterReplace.data.error).toBe('invite_invalid');
     const oldJoin = await joinRoom(app, sneha, roomId, oldSecret);

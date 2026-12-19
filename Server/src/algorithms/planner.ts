@@ -9,7 +9,7 @@ import type {
   TravelMode,
 } from '../../../Shared/types';
 import { ORIGINS } from '../../../Shared/types';
-import { addDaysIso, diffDaysIso, formatDayMonth, isoToUtcMidnight } from '../../../Shared/dates';
+import { addDaysIso, diffDaysIso, formatDayMonth, isoToUtcMidnight, isValidIsoDate } from '../../../Shared/dates';
 import type { Catalogue, DestinationPackage, LegTemplate, RouteOption, StayOption } from '../../../Data/packages';
 import { stableHash } from '../lib/ids';
 
@@ -25,6 +25,7 @@ export type PlannerInput = {
   answers: Record<string, Preference>; // effective answers for these members
   catalogue: Catalogue;
   dateMode?: 'fixed' | 'flexible'; // fixed = only the window itself; flexible = any sub-window inside it
+  baseline?: PlanChoice;
   window?: { start: string; end: string }; // override search bounds (what-if / dates preview)
   weather?: WeatherOverride; // disruption removes the affected destination from consideration
 };
@@ -290,7 +291,7 @@ function buildCandidate(args: BuildArgs): CandidateInternal | null {
     ORIGINS.map((origin) => routeByOrigin[origin] ?? '-').join(','),
     activityIds.join(','),
   ].join('|');
-  const candidateId = `cand_${catalogue.version}_r${revision}_${stableHash(canonical)}`;
+  const candidateId = `cand_${catalogue.version}_r${revision}_${stableHash(canonical)}_${startDate}_${endDate}`;
 
   return {
     candidateId,
@@ -318,17 +319,29 @@ function buildCandidate(args: BuildArgs): CandidateInternal | null {
   };
 }
 
-function buildDatePairs(windowStart: string, windowEnd: string, dateMode: 'fixed' | 'flexible') {
+function buildDatePairs(windowStart: string, windowEnd: string, input: PlannerInput) {
   const pairs: { start: string; end: string; nights: number }[] = [];
   if (windowStart >= windowEnd) return pairs;
-  if (dateMode === 'fixed') {
+  if (input.dateMode !== 'flexible') {
     const nights = diffDaysIso(windowStart, windowEnd);
     if (nights >= 1) pairs.push({ start: windowStart, end: windowEnd, nights });
     return pairs;
   }
-  for (let start = windowStart; start < windowEnd; start = addDaysIso(start, 1)) {
-    for (let end = addDaysIso(start, 1); end <= windowEnd; end = addDaysIso(end, 1)) {
-      pairs.push({ start, end, nights: diffDaysIso(start, end) });
+  // Catalogue fares are date-independent. The earliest departure maximizes return
+  // slack. Only dates retaining a baseline endpoint can improve repair ranking.
+  const { members, answers, catalogue, baseline } = input;
+  const earliest = [windowStart, ...members.map(id => answers[id].earliestDeparture)].sort().at(-1)!;
+  const lengths = new Set(catalogue.packages.flatMap(pkg => pkg.stays.filter(validStay).map(stay => stay.nights)));
+  for (const nights of lengths) {
+    if (nights > diffDaysIso(earliest, windowEnd)) continue;
+    const latest = addDaysIso(windowEnd, -nights);
+    const starts = new Set([earliest, latest]);
+    if (baseline) {
+      starts.add(baseline.startDate);
+      starts.add(addDaysIso(baseline.endDate, -nights));
+    }
+    for (const start of starts) {
+      if (start >= earliest && start <= latest) pairs.push({ start, end: addDaysIso(start, nights), nights });
     }
   }
   return pairs;
@@ -351,7 +364,7 @@ export function planTrips(input: PlannerInput): PlanResult {
 
   const windowStart = input.window?.start ?? input.startDate;
   const windowEnd = input.window?.end ?? input.endDate;
-  const datePairs = buildDatePairs(windowStart, windowEnd, input.dateMode ?? 'fixed');
+  const datePairs = buildDatePairs(windowStart, windowEnd, input);
   const activeOrigins = ORIGINS.filter((origin) => members.some((memberId) => answers[memberId].origin === origin));
   const membersByOrigin = new Map<Origin, string[]>();
   for (const origin of activeOrigins) {
@@ -518,7 +531,10 @@ export function findCandidateById(
   candidateId: string,
   input: Omit<PlannerInput, 'dateMode' | 'window' | 'weather'>,
 ): CandidateInternal | null {
-  const { candidates } = planTrips({ ...input, dateMode: 'flexible' });
+  // Dates are only a lookup hint. Rebuild and match the entire candidate ID.
+  const [start, end] = candidateId.split('_').slice(-2);
+  if (!isValidIsoDate(start) || !isValidIsoDate(end) || start < input.startDate || end > input.endDate) return null;
+  const { candidates } = planTrips({ ...input, dateMode: 'fixed', window: { start, end } });
   return candidates.find((candidate) => candidate.candidateId === candidateId) ?? null;
 }
 

@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
-import { InviteSecretSchema } from '../../../Shared/schemas';
+import { InvitePreviewSchema, InviteSecretSchema } from '../../../Shared/schemas';
+import type { InviteDetails } from '../../../Shared/types';
 import type { Room } from '../../../Shared/types';
 import type { AppDeps, AppEnv } from '../context';
 import { isRoomOpen, statusFromReplies } from '../domain/room';
@@ -60,17 +61,19 @@ export function registerInviteRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     c.set('operation', 'invitePreview');
     const roomId = c.req.param('id');
     const userId = c.get('userId');
-    const body = await parseBody(c, InviteSecretSchema);
+    const body = await parseBody(c, InvitePreviewSchema);
     const room = await deps.store.getRoom(roomId);
     if (!room) throw new AppError(403, 'invite_invalid', 'This invite link is not valid.');
     c.header('Cache-Control', 'no-store');
-    if (room.members.includes(userId)) {
-      setRevision(c, room.revision);
-      return c.json({ name: room.name });
-    }
-    checkInvite(room, body.secret, deps.now().getTime());
+    const alreadyMember = room.members.includes(userId);
+    if (!alreadyMember) checkInvite(room, body.secret, deps.now().getTime());
     setRevision(c, room.revision);
-    return c.json({ name: room.name });
+    if (!body.details) return c.json({ name: room.name });
+    const { name, destination, startDate, endDate, size } = room;
+    return c.json({
+      name, destination, startDate, endDate, size, alreadyMember,
+      host: await resolveName(deps.store, room.organiserId), memberCount: room.members.length,
+    } satisfies InviteDetails);
   });
 
   api.post('/rooms/:id/join', async (c) => {

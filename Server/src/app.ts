@@ -26,6 +26,7 @@ function deriveOperation(method: string, path: string): string {
     if (rest[1] === 'sign-in' && m === 'POST' && rest.length === 2) return 'devSignIn';
   }
   if (rest.length === 1 && rest[0] === 'me' && m === 'GET') return 'getMe';
+  if (rest.length === 1 && rest[0] === 'destinations' && m === 'GET') return 'listDestinations';
   if (rest.length === 1 && rest[0] === 'profile' && m === 'PATCH') return 'patchProfile';
   if (rest.length === 1 && rest[0] === 'rooms') {
     if (m === 'GET') return 'listRooms';

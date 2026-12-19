@@ -5,6 +5,7 @@ const bun = process.execPath;
 const children = [
   spawn(bun, ['run', 'Server/src/dev.ts'], { stdio: 'inherit' }),
   spawn(bun, ['run', '--cwd', 'Client', 'dev'], { stdio: 'inherit' }),
+  spawn(bun, ['run', '--cwd', 'Frontend', 'dev'], { stdio: 'inherit' }),
 ];
 
 const shutdown = () => {

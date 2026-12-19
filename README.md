@@ -12,10 +12,10 @@ Requirements: [Bun](https://bun.sh) 1.4+ (tested on Bun 1.4.5 / Windows). Node 2
 
 ```bash
 bun install
-bun run dev        # API on http://localhost:3001 + client on http://localhost:5173
+bun run dev        # API on port 3001, Client on 5173, Frontend on 5174
 ```
 
-Open http://localhost:5173 and choose one of six dev accounts (Rahul, Sneha, Rohan, Aditi, Karan, Meera). Two tabs or two browsers = two accounts, because the token lives in per-tab `sessionStorage`.
+Open http://localhost:5173 for the Client or http://localhost:5174 for the Frontend. Choose one of six dev accounts (Rahul, Sneha, Rohan, Aditi, Karan, Meera). Two tabs or two browsers = two accounts, because the token lives in per-tab `sessionStorage`.
 
 Other scripts:
 
@@ -26,6 +26,7 @@ bun run build:client    # Vite production build to Client/dist
 node scripts/check-contrast.mjs  # WCAG AA check over the Editorial Trail token pairs
 bun run dev:server      # API only
 bun run dev:client      # client only
+bun run dev:frontend    # frontend only
 ```
 
 The API persists to `Server/.data/db.json` (gitignored). Delete that file to reset all rooms and profiles. Override with `SQUADTRIP_DATA_FILE`.

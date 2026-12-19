@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DECISIONS, ORIGINS, PREVIEW_KINDS, PROFILE_AVATARS, ROOM_STATUSES } from './types';
-import { diffDaysIso, isValidIsoDate } from './dates';
+import { isValidIsoDate } from './dates';
 import { MAX_BUDGET_PAISE } from './money';
 
 export const IsoDateSchema = z
@@ -58,12 +58,11 @@ export const CreateRoomSchema = z
   .superRefine((value, ctx) => {
     if (value.endDate <= value.startDate) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['endDate'], message: 'End date must be after start date' });
-    } else if (diffDaysIso(value.startDate, value.endDate) > 14) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['endDate'], message: 'Trips can be at most 14 nights' });
     }
   });
 
 export const InviteSecretSchema = z.object({ secret: z.string().trim().min(16).max(200) });
+export const InvitePreviewSchema = InviteSecretSchema.extend({ details: z.boolean().optional() });
 
 export const PreviewRequestSchema = z.object({
   expectedRevision: z.number().int().positive(),
@@ -76,8 +75,6 @@ export const PreviewRequestSchema = z.object({
         .superRefine((value, ctx) => {
           if (value.end <= value.start) {
             ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['end'], message: 'End date must be after start date' });
-          } else if (diffDaysIso(value.start, value.end) > 14) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['end'], message: 'Trips can be at most 14 nights' });
           }
         })
         .optional(),

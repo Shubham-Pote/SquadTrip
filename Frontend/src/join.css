@@ -1,0 +1,95 @@
+.join-screen .setup{
+  --scenery-opacity:.78;
+  min-height:100svh;
+  display:grid;
+  grid-template-rows:auto 1fr;
+  grid-template-columns:minmax(0,1fr);
+}
+.invite-stage{
+  display:grid;
+  place-items:center;
+  padding:24px 12px 12px;
+  grid-template-columns:minmax(0,1fr);
+}
+.invite-stage form{
+  width:min(100%,480px);
+  --label:28%;
+  --end:8%;
+}
+.invite-stage label{
+  display:flex;
+  align-items:center;
+  width:86%;
+  margin:0 auto 10px;
+}
+.invite-stage label svg{color:var(--accent)}
+.invite-input{
+  position:relative;
+  width:86%;
+  margin:auto;
+  background:#0c0911;
+  border:3px solid #f4eaf9;
+  border-radius:10px;
+  box-shadow:0 3px 8px #09041166;
+}
+.invite-input:focus-within{border-color:var(--accent)}
+.join-screen .invite-input #invite-link:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:6px;
+  border-radius:7px;
+}
+.join-screen .setup .invite-input input{
+  width:100%;
+  height:clamp(52px,8vh,70px);
+  padding:0 40px;
+  text-align:center;
+  font-size:18px;
+  font-weight:700;
+  border:none;
+  background:none;
+}
+.invite-input button{position:absolute;right:0;top:0;height:100%;width:40px;color:var(--muted)}
+.invite-stage dl{margin:14px 0 18px;display:grid;gap:6px}
+.invite-stage dl div{
+  display:grid;
+  grid-template-columns:var(--label) 1fr var(--end);
+  align-items:center;
+}
+.invite-stage dt{
+  padding-right:14px;
+  text-align:right;
+  text-transform:uppercase;
+  color:#e5dcec;
+  font:400 20px/1.1 BarlowCondensed,sans-serif;
+  letter-spacing:.04em;
+}
+.invite-stage dd{
+  margin:0;
+  display:grid;
+  place-items:center;
+  min-height:clamp(44px,6.6vh,58px);
+  border:3px solid #61546c;
+  border-radius:9px;
+  background:#261e31e8;
+  padding:6px 10px;
+  text-align:center;
+  font-weight:700;
+  overflow-wrap:anywhere;
+}
+.invite-stage .confirm{
+  width:calc(100% - var(--label) - var(--end) - 12px);
+  margin-left:calc(var(--label) + 6px);
+  border-radius:7px;
+  box-shadow:0 4px 12px #100c1866;
+  font-size:24px;
+}
+.invite-stage .confirm:disabled{background:#514957;color:#d6cddc}
+#invite-status{min-height:36px;padding-top:12px;color:var(--muted);text-align:center;font-size:14px}
+#invite-status.invite-error{color:#ffb398}
+@media(max-width:800px){
+  .invite-stage form{--label:32%;--end:0%}
+  .invite-input{width:100%}
+  .invite-stage dt{font-size:16px;letter-spacing:0;padding-right:8px}
+  .invite-stage dd{font-size:14px}
+  .join-screen .setup .invite-input input{font-size:16px;padding:0 30px}
+}

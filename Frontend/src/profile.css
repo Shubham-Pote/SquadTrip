@@ -1,0 +1,177 @@
+.account{--scenery-opacity:.34}
+.account-body{
+  max-width:1120px;
+  min-height:calc(100svh - clamp(72px,10vh,94px));
+  margin:auto;
+  display:grid;
+  grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr);
+  gap:clamp(18px,1.8vw,28px);
+  align-content:center;
+  padding:16px 0;
+  --inset:clamp(20px,3.8vh,34px);
+}
+.account h2{font-size:32px;margin:0;overflow-wrap:anywhere}
+.account form>fieldset{gap:clamp(12px,2.3vh,22px)}
+.account-info form{margin-top:18px}
+.account-info>p[role]{margin-top:10px}
+.account-info,.stamp-book{padding:var(--inset)}
+.profile-card{padding-top:0}
+.profile-card::before{
+  content:"";
+  display:block;
+  height:clamp(108px,9vw,144px);
+  margin:0 calc(-1 * var(--inset)) -42px;
+  background:url("./profile-coast.png") center 55%/cover no-repeat;
+  border-radius:21px 21px 0 0;
+}
+.profile-card .identity-preview{
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:end;
+  gap:10px;
+}
+.profile-card .avatar{width:92px;box-shadow:0 0 0 5px #241e30}
+.profile-name{min-width:0}
+.profile-card .profile-name{grid-row:2;grid-column:1/-1}
+.profile-card .bio{margin-top:12px;color:#eee5f3;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.edit-profile{
+  flex:none;
+  margin-left:auto;
+  width:38px;
+  height:38px;
+  border:1px solid #786078;
+  border-radius:50%;
+  background:var(--paper);
+  color:var(--accent);
+}
+.edit-profile:hover{border-color:var(--accent)}
+.profile-actions{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.profile-actions button:first-child{font-weight:600;background:var(--paper);border-radius:11px}
+.profile-actions button:first-child:hover{background:#493b50}
+.current-trips{border-top:1px dashed #675872;margin-top:18px;padding-top:16px}
+.current-trips h3,.current-trips p{display:flex;align-items:center;gap:8px}
+.current-trips h3{font-size:22px}
+.current-trips h3 svg{color:var(--accent)}
+.current-trips>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px}
+.current-trips>div+div{border-top:1px solid var(--line);margin-top:10px}
+.current-trips>div>div{min-width:0}
+.current-trips strong,.profile-name h2{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.current-trips p{margin-top:4px}
+.current-trips span{color:#d2b4ef;text-transform:capitalize;font-size:14px}
+.identity-preview,.stamp-heading,.account label>span:first-child{display:flex;align-items:center;gap:18px}
+.identity-preview .avatar{width:88px}
+.identity-preview p{margin-top:5px}
+.account .avatar-picker{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+}
+.avatar-picker label{position:relative;cursor:pointer;flex:1;max-width:58px}
+.account .avatar-picker input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;height:100%}
+.avatar-picker .avatar{width:100%;pointer-events:none}
+.avatar-picker input:checked + .avatar{outline:3px solid var(--accent);outline-offset:3px}
+.avatar-picker input:focus-visible + .avatar{box-shadow:0 0 0 7px white}
+.account label>span:first-child,.stamp-heading{justify-content:space-between}
+.account small{font-size:13px;color:var(--muted);font-weight:500}
+.account textarea{
+  background:var(--paper);
+  color:var(--ink);
+  border:1px solid var(--control);
+  border-radius:11px;
+  font:500 16px/1.45 DM,sans-serif;
+  padding:12px 16px;
+  resize:none;
+  min-height:84px;
+}
+.account textarea::placeholder{color:#b4a9bd}
+.account textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px;box-shadow:none!important}
+.stamp-book,.account-info{
+  background:#241e30de;
+  border:1px solid #554760;
+  border-radius:22px;
+  box-shadow:0 16px 44px #0e091733;
+}
+.stamp-book{display:flex;flex-direction:column}
+.stamp-heading span{font-size:14px;color:var(--accent);font-variant-numeric:tabular-nums}
+.account .stamp-book p{margin:10px 0 22px;max-width:44ch;line-height:1.55}
+.stamp-book ul{
+  list-style:none;
+  padding:26px 0 0;
+  margin:0;
+  border-top:1px dashed #675872;
+  display:grid;
+  flex:1;
+  align-items:center;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:26px 14px;
+}
+.stamp-book li{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  color:var(--muted);
+  font-size:14px;
+}
+.stamp-label,.stamp-label span{display:flex;align-items:center;gap:6px}
+.postage{
+  width:100%;
+  aspect-ratio:1.5;
+  background:url("./city-stamps.png") 0 0/200% 300%;
+  filter:saturate(.35);
+  opacity:.55;
+  rotate:-3deg;
+}
+.stamp-book li:nth-child(even) .postage{rotate:3deg}
+.stamp-book .earned{color:var(--ink)}
+.earned .postage{filter:drop-shadow(0 4px 5px #120e1b77);opacity:1}
+.earned svg{color:var(--accent)}
+@media(min-width:901px){
+  .account-body{align-content:stretch;padding-block:clamp(18px,3.5svh,38px)}
+  .profile-card{display:flex;flex-direction:column}
+  .profile-card::before{flex:1 0 auto;max-height:clamp(170px,28vh,250px)}
+  .profile-card .identity-preview{row-gap:clamp(12px,2vh,20px)}
+  .profile-card .current-trips{flex:1 0 auto}
+  .current-trips:has(h3:only-child){display:grid;place-items:center}
+  .account-info:not(.profile-card){display:flex;flex-direction:column;justify-content:center}
+  .stamp-book{container-type:size}
+  .stamp-book ul{container-type:size;grid-template-rows:1fr 1fr;row-gap:12px}
+  .postage{width:min(100%, calc(75cqh - 50px))}
+  .profile-card .bio{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+}
+@media(min-width:901px) and (min-height:800px){
+  .profile-card .avatar{width:108px}
+  .profile-card .bio{margin-top:20px}
+  .current-trips{margin-top:28px;padding-top:26px}
+  .current-trips>div{padding-top:18px}
+  .account-info form{margin-top:30px}
+  .account form>fieldset{gap:clamp(22px,3.5vh,40px)}
+}
+@container (height < 360px){
+  .stamp-book .stamp-heading h2{font-size:26px}
+  .account .stamp-book p{margin:4px 0 10px;line-height:1.35;max-width:none}
+  .stamp-book ul{padding-top:10px}
+}
+@media(min-width:901px) and (max-height:760px){
+  .account-body{--inset:20px;padding:2.5svh 0}
+  .account .avatar{max-width:72px}
+  .account .profile-card::before{height:105px;margin-bottom:-30px}
+  .account h2{font-size:27px}
+  .account .bio{margin-top:6px;font-size:14px}
+  .current-trips{margin-top:10px;padding-top:10px}
+  .current-trips>div{padding-top:7px}
+  .current-trips>div+div{margin-top:7px}
+  .account-info form{margin-top:12px}
+  .account .avatar-picker label{max-width:46px}
+  .account textarea{height:84px}
+  .stamp-book ul{padding-top:14px;row-gap:12px}
+}
+@media(min-width:901px) and (max-height:650px){
+  .profile-card .identity-preview{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+  .profile-card .profile-name{grid-area:auto}
+  .profile-card .profile-name,.profile-card .edit-profile{margin-top:30px}
+}
+@media(max-width:900px){
+  .account-body{grid-template-columns:1fr;max-width:520px;gap:20px}
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { formatPaise, paiseToRupeeInput, parseRupeesToPaise } from '../../Shared/money';
-import { describeNoSolution, planTrips, pickCompareRecommendations, rankRepairCandidates, rebuildCandidate, splitSharedPaise } from '../src/algorithms/planner';
+import { describeNoSolution, findCandidateById, planTrips, pickCompareRecommendations, rankRepairCandidates, rebuildCandidate, splitSharedPaise } from '../src/algorithms/planner';
 import { CATALOGUE, CATALOGUE_VERSION, PACKAGES, buildCatalogue, type Catalogue, type DestinationPackage } from '../../Data/packages';
 import { SAMPLE_ANSWERS, SAMPLE_MEMBERS } from '../../Data/sample';
 import type { Preference } from '../../Shared/types';
@@ -42,6 +42,17 @@ describe('money parsing and formatting', () => {
 });
 
 describe('planner: feasibility, split and scoring', () => {
+  test('large flexible windows keep feasible stays and revalidate proposals for interior dates', () => {
+    const answers = clone(SAMPLE_ANSWERS);
+    for (const answer of Object.values(answers)) answer.latestReturn = '2099-12-31';
+    const input = sampleInput({ answers, endDate: '2099-12-31', dateMode: 'flexible' });
+    const interior = planTrips({ ...input, dateMode: 'fixed', window: { start: '2031-02-10', end: '2031-02-14' } }).candidates[0];
+    expect(findCandidateById(interior.candidateId, input)?.startDate).toBe('2031-02-10');
+    expect(findCandidateById(interior.candidateId, sampleInput())).toBeNull();
+    const repairs = planTrips({ ...input, baseline: interior.choice }).candidates;
+    expect(repairs.some(candidate => candidate.candidateId === interior.candidateId)).toBe(true);
+  });
+
   test('sample compare derives Mussoorie ₹49,600 and Rishikesh ₹41,000 without hardcoding', () => {
     const result = planTrips(sampleInput());
     expect(result.candidates.map((c) => c.destinationId).sort()).toEqual(['jaipur', 'mussoorie', 'rishikesh']);

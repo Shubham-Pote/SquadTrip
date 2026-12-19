@@ -117,7 +117,8 @@ export type Room = {
   updatedAt: string;
 };
 
-export const PROFILE_AVATARS = ['explorer', 'navigator', 'fox', 'elephant', 'sketcher', 'storyteller', 'peacock', 'tiger'] as const;
+export const TRAVELLER_PORTRAITS = ['rahul', 'sneha', 'rohan', 'aditi', 'karan', 'meera'] as const;
+export const PROFILE_AVATARS = [...TRAVELLER_PORTRAITS, 'explorer', 'navigator', 'fox', 'elephant', 'sketcher', 'storyteller', 'peacock', 'tiger'] as const;
 export type ProfileAvatar = (typeof PROFILE_AVATARS)[number];
 export type CompletedTrip = { roomId: string; name: string; destinationId: string; destinationName: string; startDate: string; endDate: string };
 export type UserProfile = {
@@ -304,5 +305,6 @@ export type SignInResponse = { token: string; user: DevUserView; expiresAt: stri
 export type CreateRoomResponse = { roomId: string; revision: number };
 export type InviteResponse = { secret: string; expiresAt: string };
 export type InvitePreviewResponse = { name: string };
+export type InviteDetails = Omit<PublicTrip, 'roomId'> & { host: string; alreadyMember: boolean };
 export type JoinResponse = { roomId: string; revision: number; joined: boolean };
 export type ApiErrorBody = { error: string; message: string; issues?: string[] };

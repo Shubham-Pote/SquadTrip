@@ -117,10 +117,10 @@ describe('01 sign in and dev tokens', () => {
     const { roomId, tokens } = await setupSampleRoom(app);
     await confirmBestComparePlan(app, tokens, roomId);
     expect((await call(app, tokens.rahul, 'PATCH', '/profile', { completeTripId: roomId })).status).toBe(400);
+    const privateRoom = await createRoom(app, tokens.rahul);
     clock.set('2027-01-01T10:00:00.000Z');
     const rahul = await signIn(app, 'rahul');
     const meera = await signIn(app, 'meera');
-    const privateRoom = await createRoom(app, rahul);
     expect((await call(app, meera, 'PATCH', '/profile', { completeTripId: privateRoom.roomId })).status).toBe(404);
     const [first, second] = await Promise.all([
       call(app, rahul, 'PATCH', '/profile', { completeTripId: roomId }),

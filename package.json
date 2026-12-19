@@ -6,6 +6,7 @@
     "dev": "bun scripts/dev.mjs",
     "dev:server": "bun run Server/src/dev.ts",
     "dev:client": "bun run --cwd Client dev",
+    "dev:frontend": "bun run --cwd Frontend dev",
     "test": "bun test",
     "typecheck": "tsc -p Server/tsconfig.json --noEmit && tsc -p Client/tsconfig.json --noEmit",
     "build:client": "bun run --cwd Client build"

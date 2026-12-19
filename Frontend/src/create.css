@@ -1,0 +1,211 @@
+.setup{
+  isolation:isolate;
+  width:min(90%,1400px);
+  margin:auto;
+  --muted:#c2b6cc;
+  --control:#86758f;
+}
+.setup::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:url("./trip-twilight.png") center bottom/cover no-repeat;
+  opacity:var(--scenery-opacity,.48);
+}
+.setup header,.setup .back,.setup .confirm,.poster-title strong{
+  font:400 20px/1.1 BarlowCondensed,sans-serif;
+  letter-spacing:.065em;
+  text-transform:uppercase;
+}
+.setup header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  height:clamp(72px,10vh,94px);
+  border-bottom:1px solid var(--line);
+}
+.setup h1{font:inherit;font-size:26px;letter-spacing:.065em}
+.setup .back{
+  padding:9px 24px 9px 16px;
+  background:#3b3045;
+  border-radius:9px;
+  color:var(--ink);
+}
+.setup-body{
+  min-height:calc(100svh - clamp(72px,10vh,94px));
+  display:grid;
+  grid-template-columns:minmax(0, 4fr) minmax(520px, 5fr);
+  gap:clamp(48px,7vw,112px);
+  align-items:center;
+  max-width:1110px;
+  margin:auto;
+  padding:24px 0;
+}
+.poster{
+  background:#32293c;
+  border-radius:22px;
+  border:1px solid #554660;
+  overflow:hidden;
+  box-shadow:0 16px 42px #0e091733;
+  justify-self:center;
+  width:min(100%,max(300px,72vh - 116px));
+}
+.poster-window{overflow:hidden;aspect-ratio:4/5}
+.painting,.place-art{
+  background-image:url("./destinations.png");
+  background-size:300% 200%;
+  height:100%;
+}
+.painting[data-default="true"]{background:url("./trip-planning.png") center/cover}
+.poster-title{
+  display:grid;
+  grid-template-columns:1fr auto;
+  padding:16px 22px;
+  gap:7px 14px;
+  font-size:14px;
+  color:#d9cedf;
+}
+.poster-title strong{
+  grid-column:1/-1;
+  font-size:26px;
+  color:var(--ink);
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
+}
+.poster-title span{overflow-wrap:anywhere;display:flex;align-items:center;gap:7px}
+.poster-title svg:last-child{margin-left:9px}
+.setup-fields{gap:clamp(20px,3.1vh,34px)}
+.setup legend,.setup label{font-size:16px;font-weight:650;padding:0}
+.setup legend{margin-bottom:12px}
+.setup label{gap:10px}
+.setup input:not([type=radio]),.date-button,.counter,.access label{
+  height:48px;
+  background:var(--paper);
+  border:1px solid var(--control);
+  border-radius:11px;
+  font:500 16px DM,sans-serif;
+  padding:0 16px;
+}
+.setup input::placeholder{color:#b4a9bd}
+.setup input:focus-visible,.setup button:focus-visible,.options label:has(:focus-visible){
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+  box-shadow:none!important;
+}
+.options{display:flex;justify-content:space-between;gap:6px}
+.options label{position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.options input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+.places label{display:block}
+.places label span{color:var(--muted);font-size:13px;font-weight:500;margin-left:4px}
+.search-box{position:relative;margin:10px 0}
+.search-box>svg,.search-box>button{position:absolute;top:50%;translate:0 -50%}
+.search-box>svg{left:16px;color:var(--accent);pointer-events:none}
+.search-box>button{right:4px;width:40px;height:40px;color:var(--muted)}
+.setup .search-box input:not([type=radio]){padding-inline:44px}
+.search-box ul{
+  position:absolute;
+  z-index:2;
+  width:100%;
+  margin:6px 0;
+  padding:5px;
+  list-style:none;
+  max-height:220px;
+  overflow-y:auto;
+  background:#2e2538;
+  border:1px solid var(--control);
+  border-radius:12px;
+  box-shadow:0 10px 22px #10091788;
+}
+.search-box li{display:flex;align-items:center;gap:12px;padding:7px 10px;cursor:pointer;border-radius:8px}
+.search-box .highlight{background:#493b50}
+.place-art{width:32px;height:32px;border-radius:50%}
+.options label:has(:checked){color:var(--accent)}
+.setup p{margin:0;color:var(--muted);font-size:14px;line-height:1.4}
+.setup p[role=alert]{color:#ffadab}
+.access{gap:11px}
+.when{display:grid;grid-template-columns:1.5fr 1fr;gap:20px}
+.when label{display:block;margin-bottom:10px}
+.when label span{color:var(--muted);font-size:13px;font-weight:500}
+.setup .date-button{width:100%;justify-content:flex-start}
+.date-button svg{color:var(--accent)}
+.counter{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:0}
+.counter button{color:var(--accent);height:100%}
+.counter button:disabled{opacity:.35}
+.counter svg{width:19px}
+.counter .rolling,.setup .counter input[type=number]{
+  grid-area:1/2;
+  text-align:center;
+  font-size:19px;
+  font-weight:700;
+  height:auto;
+  padding:0;
+  border:0;
+  appearance:textfield;
+}
+.counter input::-webkit-inner-spin-button,.counter input::-webkit-outer-spin-button{appearance:none}
+.counter input:not(:focus){opacity:0}
+.counter .rolling{pointer-events:none}
+.counter input:focus + .rolling{visibility:hidden}
+.access .options{gap:12px}
+.access label{flex:1;text-transform:capitalize}
+.access label:has(:checked){background:#402d34;border-color:var(--accent)}
+.setup .confirm{
+  background:var(--accent);
+  border-radius:11px;
+  color:#241824;
+  height:52px;
+  font-weight:400;
+  font-size:22px;
+}
+.setup .confirm:hover{background:#ffc6a8}
+.setup .back:hover{background:#53415c}
+.setup .confirm:active,.setup .back:active{translate:0 1px}
+.modal.calendar{
+  width:max-content;
+  max-width:94vw;
+  padding:24px;
+  background:#2e2538;
+  border:1px solid #655373;
+  border-radius:16px;
+  box-shadow:0 16px 44px #10091788;
+}
+.calendar h2{font-size:24px;margin:0 40px 16px 0}
+.calendar .rdp-root{
+  --rdp-day-width:36px;
+  --rdp-day-height:36px;
+  --rdp-day_button-width:34px;
+  --rdp-day_button-height:34px;
+  --rdp-accent-color:var(--accent);
+  --rdp-accent-background-color:#574462;
+  --rdp-range_start-color:#251923;
+  --rdp-range_end-color:#251923;
+  --rdp-today-color:var(--accent);
+  font-size:14px;
+}
+.calendar .rdp-chevron{fill:none;color:var(--accent)}
+.calendar .rdp-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;color:#d9cedf}
+.year-jump{display:flex;gap:8px}
+.calendar .year-jump button{color:var(--accent);padding:6px}
+.calendar .year-jump button:disabled{opacity:.45}
+.calendar .reset-range{white-space:nowrap;color:var(--accent);font-size:14px}
+.calendar .reset-range:disabled{opacity:.5}
+.calendar :focus-visible{outline:2px solid var(--accent);box-shadow:none!important}
+.calendar .rdp-day_button:hover{outline:1px solid var(--accent)}
+@media(max-width:1000px){
+  .setup-body{grid-template-columns:minmax(0,1fr) 490px;gap:28px}
+  .poster-title{padding:14px}
+}
+@media(max-width:830px){
+  .setup-body{display:flex;flex-direction:column;max-width:570px}
+  .poster{width:100%;display:flex;align-items:center}
+  .poster-window{width:110px;flex-shrink:0}
+  .poster-title{min-width:0;flex:1}
+  .setup form{width:100%}
+}
+@media(max-width:560px){
+  .when,.poster-title{grid-template-columns:1fr}
+  .calendar .rdp-root{--rdp-day-width:34px}
+}
