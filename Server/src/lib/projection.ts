@@ -10,6 +10,7 @@ import type {
   PlanChoice,
   Proposal,
   ProposalView,
+  PublicTripOverview,
   Room,
   RoomMeView,
   RoomSummary,
@@ -21,6 +22,7 @@ import { formatLongDate } from '../../../Shared/dates';
 import { formatPaise } from '../../../Shared/money';
 import type { CandidateInternal, MemberQuote } from '../algorithms/planner';
 import { buildSharedPlan } from '../algorithms/planner';
+import { acceptsPublicRequests } from '../domain/room';
 
 export function replyCount(room: Room): number {
   return room.members.filter((memberId) => Boolean(room.answers[memberId])).length;
@@ -130,6 +132,7 @@ export function projectRoom(
     members,
     inviteActive,
     inviteExpiresAt: room.invite?.expiresAt,
+    joinRequests: callerId === room.organiserId ? (room.joinRequests ?? []).filter(request => request.status === 'pending' && !room.members.includes(request.userId)).map(request => ({ ...memberIdentities[request.userId], userId: request.userId, name: memberIdentities[request.userId]?.name ?? request.userId, requestedAt: request.requestedAt })) : undefined,
     proposal: room.proposal ? projectProposal(room.proposal, catalogue) : undefined,
     approvalCount: approvalCount(room),
     myVote: myVote ? { ...myVote } : undefined,
@@ -139,6 +142,25 @@ export function projectRoom(
     isOrganiser: callerId === room.organiserId,
     createdAt: room.createdAt,
     updatedAt: room.updatedAt,
+  };
+}
+
+export function projectPublicTrip(room: Room, callerId: string, organiser: DevUserView): PublicTripOverview {
+  return {
+    roomId: room.roomId,
+    name: room.name,
+    startDate: room.startDate,
+    endDate: room.endDate,
+    destination: room.destination,
+    size: room.size,
+    memberCount: room.members.length,
+    organiser,
+    status: room.status,
+    replyCount: replyCount(room),
+    approvalCount: room.agreement?.shared.approvals ?? approvalCount(room),
+    joined: room.members.includes(callerId),
+    requestStatus: room.joinRequests?.find(request => request.userId === callerId)?.status ?? 'none',
+    acceptingRequests: acceptsPublicRequests(room),
   };
 }
 

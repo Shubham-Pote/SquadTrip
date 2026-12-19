@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { BusFront, Check, CheckCircle2, Clock, Info, Lock, Plane, type LucideIcon } from 'lucide-react';
 import { PreferenceSchema } from '../../../Shared/schemas';
-import type { Origin, Preference, RoomMeView, RoomView } from '../../../Shared/types';
+import type { Preference, RoomMeView, RoomView } from '../../../Shared/types';
 import { ORIGINS } from '../../../Shared/types';
 import { paiseToRupeeInput } from '../../../Shared/money';
 import { CATALOGUE, FIRM_NEEDS, interestLabel } from '../../../Data/packages';
@@ -35,7 +35,7 @@ export default function Preferences() {
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState('');
 
-  const [origin, setOrigin] = useState<Origin | ''>('');
+  const [origin, setOrigin] = useState('');
   const [earliestDeparture, setEarliestDeparture] = useState('');
   const [latestReturn, setLatestReturn] = useState('');
   const [budgetInput, setBudgetInput] = useState('');
@@ -317,10 +317,11 @@ export default function Preferences() {
                       value={origin}
                       onChange={(event) => {
                         clearStatus();
-                        setOrigin(event.target.value as Origin | '');
+                        setOrigin(event.target.value);
                       }}
                     >
                       <option value="">Choose city</option>
+                      {origin && !ORIGINS.some(city => city === origin) && <option value={origin}>{origin}</option>}
                       {ORIGINS.map((city) => (
                         <option key={city} value={city}>
                           {city}

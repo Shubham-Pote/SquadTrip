@@ -3,7 +3,7 @@ import { InvitePreviewSchema, InviteSecretSchema } from '../../../Shared/schemas
 import type { InviteDetails } from '../../../Shared/types';
 import type { Room } from '../../../Shared/types';
 import type { AppDeps, AppEnv } from '../context';
-import { isRoomOpen, statusFromReplies } from '../domain/room';
+import { addRoomMember, isRoomOpen } from '../domain/room';
 import { AppError } from '../lib/errors';
 import { hashInviteSecret, newInviteSecret } from '../lib/ids';
 import { assertOrganiser, parseBody, resolveName, setRevision, updateRoomWithRetry } from './helpers';
@@ -97,10 +97,7 @@ export function registerInviteRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       const result = await deps.store.updateRoom(roomId, room.revision, (draft) => {
         checkInvite(draft, body.secret, nowMs);
         if (draft.members.includes(userId)) return;
-        draft.members.push(userId);
-        if (draft.members.length >= draft.size && draft.invite) draft.invite.closed = true;
-        draft.status = statusFromReplies(draft);
-        draft.events.push({ at, type: 'member_joined', actorId: userId, summary: `${actorName} joined the room` });
+        addRoomMember(draft, userId, actorName, at);
       });
       if (result.ok) {
         setRevision(c, result.revision);

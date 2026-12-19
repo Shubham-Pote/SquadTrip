@@ -55,6 +55,22 @@ async function runSameRevisionRace(store: Store, label: string) {
 }
 
 describe('store-level conditional writes', () => {
+  test('room deletion checks the revision and prevents recreation by a stale request', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'squadtrip-delete-'));
+    try {
+      for (const store of [new MemoryStore(), new JsonFileStore(join(dir, 'db.json'))]) {
+        const room = draftRoom();
+        await store.createRoom(room);
+        expect((await store.deleteRoom(room.roomId, 0)).ok).toBe(false);
+        expect((await store.deleteRoom(room.roomId, 1)).ok).toBe(true);
+        expect(await store.getRoom(room.roomId)).toBeNull();
+        expect(await store.createRoom(room)).toBe(false);
+      }
+      const reopened = new JsonFileStore(join(dir, 'db.json'));
+      expect(await reopened.getRoom(draftRoom().roomId)).toBeNull();
+      expect(await reopened.createRoom(draftRoom())).toBe(false);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   test('MemoryStore: two writes against the same revision, exactly one succeeds', async () => {
     await runSameRevisionRace(new MemoryStore(), 'MemoryStore');
   });

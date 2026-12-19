@@ -64,6 +64,7 @@ export type CandidateInternal = {
 
 export type PlanDiagnostics = {
   missingAnswers: boolean;
+  missingOrigins?: boolean;
   dateStayMatches: number;
   capacityExcluded: number;
   routeFailures: number;
@@ -74,6 +75,11 @@ export type PlanResult = { candidates: CandidateInternal[]; diagnostics: PlanDia
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MODES: TravelMode[] = ['flight', 'train', 'bus', 'cab'];
+
+function routingOrigin(preference?: Preference): Origin | undefined {
+  if (!preference) return undefined;
+  return ORIGINS.find(origin => origin.toLowerCase() === preference.origin.trim().toLowerCase());
+}
 
 function timeMinutes(value: unknown): number | null {
   if (typeof value !== 'string') return null;
@@ -216,7 +222,8 @@ function buildCandidate(args: BuildArgs): CandidateInternal | null {
     const memberId = members[index];
     const pref = answers[memberId];
     if (!pref) return null;
-    const route = routesByOrigin.get(pref.origin);
+    const origin = routingOrigin(pref);
+    const route = origin ? routesByOrigin.get(origin) : undefined;
     if (!route) return null;
     if (!routeFitsMember(route, pref, startDate, endDate, supportedFirmNeeds)) return null;
 
@@ -226,7 +233,7 @@ function buildCandidate(args: BuildArgs): CandidateInternal | null {
     const returnArrive = addDaysIso(endDate, route.returnLeg.arriveDayOffset);
     const travelLegs: TravelLeg[] = [
       {
-        from: pref.origin,
+        from: route.origin,
         to: pkg.hubName,
         depart: `${startDate}T${route.outbound.departTime}`,
         arrive: `${outboundArrive}T${route.outbound.arriveTime}`,
@@ -234,7 +241,7 @@ function buildCandidate(args: BuildArgs): CandidateInternal | null {
       },
       {
         from: pkg.hubName,
-        to: pref.origin,
+        to: route.origin,
         depart: `${endDate}T${route.returnLeg.departTime}`,
         arrive: `${returnArrive}T${route.returnLeg.arriveTime}`,
         mode: route.returnLeg.mode,
@@ -365,12 +372,16 @@ export function planTrips(input: PlannerInput): PlanResult {
   const windowStart = input.window?.start ?? input.startDate;
   const windowEnd = input.window?.end ?? input.endDate;
   const datePairs = buildDatePairs(windowStart, windowEnd, input);
-  const activeOrigins = ORIGINS.filter((origin) => members.some((memberId) => answers[memberId].origin === origin));
+  if (members.some(memberId => !routingOrigin(answers[memberId]))) {
+    diagnostics.missingOrigins = true;
+    return { candidates, diagnostics };
+  }
+  const activeOrigins = ORIGINS.filter((origin) => members.some((memberId) => routingOrigin(answers[memberId]) === origin));
   const membersByOrigin = new Map<Origin, string[]>();
   for (const origin of activeOrigins) {
     membersByOrigin.set(
       origin,
-      members.filter((memberId) => answers[memberId].origin === origin),
+      members.filter((memberId) => routingOrigin(answers[memberId]) === origin),
     );
   }
   const supportedFirmNeeds = new Set(catalogue.firmNeedIds);
@@ -488,7 +499,7 @@ export function rebuildCandidate(
   const supportedFirmNeeds = new Set(catalogue.firmNeedIds);
   const routesByOrigin = new Map<Origin, ValidRoute>();
   for (const origin of ORIGINS) {
-    const originMembers = members.filter((memberId) => answers[memberId]?.origin === origin);
+    const originMembers = members.filter((memberId) => routingOrigin(answers[memberId]) === origin);
     const chosenRouteId = choice.routeByOrigin[origin];
     if (originMembers.length === 0) continue;
     if (!chosenRouteId) return null;
@@ -601,6 +612,7 @@ export function rankRepairCandidates(
 /** Generic no-solution reasons that never identify a traveller. */
 export function describeNoSolution(diagnostics: PlanDiagnostics): string[] {
   if (diagnostics.missingAnswers) return ['Waiting for everyone to reply before trips can be checked.'];
+  if (diagnostics.missingOrigins) return ['Sample routes are unavailable from at least one departure city.'];
   const reasons: string[] = [];
   if (diagnostics.dateStayMatches === 0) {
     reasons.push('No stay is offered for a trip of this length on these dates.');

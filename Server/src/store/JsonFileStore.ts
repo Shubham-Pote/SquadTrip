@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import type { Room, UserProfile } from '../../../Shared/types';
 import type { Store, StoreClock, UpdateResult } from './Store';
 
-type Dump = { rooms: Record<string, Room>; profiles: Record<string, UserProfile> };
+type Dump = { rooms: Record<string, Room>; profiles: Record<string, UserProfile>; deletedRoomIds?: string[] };
 
 /**
  * Local JSON-file store with the same atomic revision check as MemoryStore/DynamoDB.
@@ -22,7 +22,7 @@ export class JsonFileStore implements Store {
   private readDb(): Dump {
     if (!existsSync(this.filePath)) return { rooms: {}, profiles: {} };
     const parsed = JSON.parse(readFileSync(this.filePath, 'utf8')) as Partial<Dump>;
-    return { rooms: parsed.rooms ?? {}, profiles: parsed.profiles ?? {} };
+    return { rooms: parsed.rooms ?? {}, profiles: parsed.profiles ?? {}, deletedRoomIds: parsed.deletedRoomIds };
   }
 
   private writeDb(db: Dump): void {
@@ -48,7 +48,7 @@ export class JsonFileStore implements Store {
   async createRoom(room: Room): Promise<boolean> {
     return this.runExclusive(() => {
       const db = this.readDb();
-      if (db.rooms[room.roomId]) return false;
+      if (db.rooms[room.roomId] || db.deletedRoomIds?.includes(room.roomId)) return false;
       db.rooms[room.roomId] = structuredClone(room);
       this.writeDb(db);
       return true;
@@ -75,6 +75,19 @@ export class JsonFileStore implements Store {
 
   async listRooms(): Promise<Room[]> {
     return Object.values(this.readDb().rooms).map((room) => structuredClone(room));
+  }
+
+  async deleteRoom(roomId: string, expectedRevision: number): Promise<UpdateResult<null>> {
+    return this.runExclusive(() => {
+      const db = this.readDb();
+      const stored = db.rooms[roomId];
+      if (!stored) return { ok: false, reason: 'not_found' };
+      if (stored.revision !== expectedRevision) return { ok: false, reason: 'revision_mismatch', currentRevision: stored.revision };
+      delete db.rooms[roomId];
+      (db.deletedRoomIds ??= []).push(roomId);
+      this.writeDb(db);
+      return { ok: true, revision: expectedRevision + 1, value: null };
+    });
   }
 
   async getProfile(userId: string): Promise<UserProfile | null> {

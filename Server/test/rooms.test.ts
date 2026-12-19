@@ -11,6 +11,24 @@ const baseBody = {
 };
 
 describe('02 create a room', () => {
+  test('only the organiser can delete a trip', async () => {
+    const { app } = makeTestApp();
+    const host = await signIn(app, 'rahul');
+    const friend = await signIn(app, 'sneha');
+    const guest = await signIn(app, 'rohan');
+    const { roomId } = await createRoom(app, host);
+    const secret = await issueInvite(app, host, roomId);
+    expect((await joinRoom(app, friend, roomId, secret)).status).toBe(200);
+    const path = `/rooms/${roomId}`;
+    const latest = await getRoom(app, host, roomId);
+    expect((await call(app, friend, 'DELETE', path, { expectedRevision: latest.revision })).status).toBe(403);
+    expect((await call(app, guest, 'DELETE', path, { expectedRevision: latest.revision })).status).toBe(404);
+    expect((await call(app, host, 'DELETE', path, { expectedRevision: latest.revision - 1 })).status).toBe(409);
+    expect((await call(app, host, 'DELETE', path, { expectedRevision: latest.revision })).status).toBe(200);
+    expect((await call(app, friend, 'GET', path)).status).toBe(404);
+    expect((await joinRoom(app, guest, roomId, secret)).status).toBe(403);
+    expect((await call(app, host, 'GET', '/rooms')).data.rooms).toEqual([]);
+  });
   test('accepts long trips starting today in India and rejects yesterday', async () => {
     const { app, clock } = makeTestApp();
     clock.set('2026-12-18T19:00:00Z');

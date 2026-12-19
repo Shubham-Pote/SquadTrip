@@ -17,13 +17,18 @@ export type Decision = (typeof DECISIONS)[number];
 export const TRAVEL_MODES = ['flight', 'train', 'bus', 'cab'] as const;
 export type TravelMode = (typeof TRAVEL_MODES)[number];
 
+export const TRAVEL_STYLES = ['budget', 'balanced', 'comfort', 'experience'] as const;
+export const FLEXIBLE_ASPECTS = ['dates', 'destination', 'stay', 'transport', 'budget', 'activities'] as const;
+
 export type Preference = {
-  origin: Origin;
+  origin: string;
   earliestDeparture: string; // YYYY-MM-DD
   latestReturn: string; // YYYY-MM-DD
   budgetPaise: Paise; // > 0
   interests: string[]; // supported tags from the catalogue
   firmNeeds: string[]; // supported firm-need ids from the catalogue
+  travelStyle?: (typeof TRAVEL_STYLES)[number];
+  flexibleAspects?: (typeof FLEXIBLE_ASPECTS)[number][];
 };
 
 export type Invite = { hash: string; expiresAt: string; closed: boolean };
@@ -92,6 +97,8 @@ export type Agreement = {
 export type TripEvent = { at: string; type: string; actorId?: string; summary: string };
 
 export type TripVisibility = 'public' | 'private';
+export type JoinRequest = { userId: string; status: 'pending' | 'declined'; requestedAt: string };
+export type JoinRequestView = DevUserView & { requestedAt: string };
 
 export type Room = {
   roomId: string; // opaque, derived from organiserId + creationRequestId
@@ -105,6 +112,7 @@ export type Room = {
   members: string[]; // active member IDs, organiser first
   answers: Record<string, Preference>; // private, never sent whole
   invite?: Invite;
+  joinRequests?: JoinRequest[];
   revision: number; // starts at 1
   status: RoomStatus;
   proposal?: Proposal;
@@ -260,6 +268,7 @@ export type RoomView = {
   members: MemberView[];
   inviteActive: boolean;
   inviteExpiresAt?: string;
+  joinRequests?: JoinRequestView[];
   proposal?: ProposalView;
   approvalCount: number;
   myVote?: Vote;
@@ -289,6 +298,15 @@ export type RoomSummary = {
 };
 
 export type PublicTrip = Pick<RoomSummary, 'roomId' | 'name' | 'startDate' | 'endDate' | 'destination' | 'size' | 'memberCount'>;
+export type PublicTripOverview = PublicTrip & {
+  organiser: DevUserView;
+  status: RoomStatus;
+  replyCount: number;
+  approvalCount: number;
+  joined: boolean;
+  requestStatus: 'none' | 'pending' | 'declined';
+  acceptingRequests: boolean;
+};
 
 export type RoomMeView = {
   roomId: string;

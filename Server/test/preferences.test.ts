@@ -97,7 +97,7 @@ describe('05 save private preferences', () => {
 
     const base = { ...SAMPLE_ANSWERS.sneha, expectedRevision: 4 };
     const bads: Record<string, unknown>[] = [
-      { ...base, origin: 'Chennai' },
+      { ...base, origin: ' ' },
       { ...base, budgetPaise: 0 },
       { ...base, budgetPaise: 6500.5 },
       { ...base, budgetPaise: -100 },
@@ -128,5 +128,36 @@ describe('05 save private preferences', () => {
     const me = await call(app, tokens.sneha, 'GET', `/rooms/${roomId}/me`);
     expect(me.data.preference.earliestDeparture).toBe(room.startDate);
     expect(me.data.preference.latestReturn).toBe(room.endDate);
+  });
+
+  test('travel style and flexibility survive private saves and legacy updates', async () => {
+    const { app } = makeTestApp();
+    const { roomId, tokens } = await setupSampleRoom(app);
+    const fields = { travelStyle: 'comfort' as const, flexibleAspects: ['dates', 'stay'] };
+    const room = await getRoom(app, tokens.rahul, roomId);
+    const saved = await call(app, tokens.rahul, 'PUT', `/rooms/${roomId}/me`, {
+      ...SAMPLE_ANSWERS.rahul, ...fields, expectedRevision: room.revision,
+    });
+    expect(saved.status).toBe(200);
+    const current = await call(app, tokens.rahul, 'GET', `/rooms/${roomId}/me`);
+    expect(current.data.preference).toMatchObject(fields);
+    const legacy = await savePreference(app, tokens.rahul, roomId, SAMPLE_ANSWERS.rahul);
+    expect(legacy.status).toBe(200);
+    expect((await call(app, tokens.rahul, 'GET', `/rooms/${roomId}/me`)).data.preference).toMatchObject(fields);
+    expect(JSON.stringify(await getRoom(app, tokens.sneha, roomId))).not.toContain('travelStyle');
+    expect(JSON.stringify(await getRoom(app, tokens.sneha, roomId))).not.toContain('flexibleAspects');
+  });
+
+  test('accepts any departure city and reports missing routes without exposing the city', async () => {
+    const { app } = makeTestApp();
+    const { roomId, tokens } = await setupSampleRoom(app);
+    const saved = await savePreference(app, tokens.rahul, roomId, { ...SAMPLE_ANSWERS.rahul, origin: 'Bengaluru' });
+    expect(saved.status).toBe(200);
+    expect((await call(app, tokens.rahul, 'GET', `/rooms/${roomId}/me`)).data.preference.origin).toBe('Bengaluru');
+    const preview = await call(app, tokens.sneha, 'POST', `/rooms/${roomId}/preview`, { expectedRevision: saved.data.revision, kind: 'compare' });
+    expect(preview.status).toBe(200);
+    expect(preview.data.candidates).toEqual([]);
+    expect(preview.data.noSolution.reasons.join(' ')).toContain('Sample routes are unavailable');
+    expect(JSON.stringify(preview.data)).not.toContain('Bengaluru');
   });
 });

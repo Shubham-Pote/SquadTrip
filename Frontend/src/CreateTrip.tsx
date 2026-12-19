@@ -181,7 +181,7 @@ export function CreateTrip({onExit}: {onExit: (roomId?: string) => void}) {
               </label>)}
             </div>
             <p>{visibility === "private" ? "Only people with your invitation link can see and join this trip." :
-              "Signed-in travellers can see this trip. They still need an invite to join."}</p>
+              "Signed-in travellers can discover this trip and request to join. You'll decide who joins."}</p>
           </fieldset>
           {error && <p role="alert">{error}</p>}
           <button className="confirm"><span role="status">{busy ? "Creating trip…" : "Confirm Trip"}</span> <ArrowRight size={20}/></button>

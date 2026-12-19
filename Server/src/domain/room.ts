@@ -4,6 +4,18 @@ export function isRoomOpen(status: RoomStatus): boolean {
   return status === 'collecting' || status === 'ready';
 }
 
+export function acceptsPublicRequests(room: Room): boolean {
+  return room.visibility === 'public' && room.members.includes(room.organiserId) && isRoomOpen(room.status) && room.members.length < room.size;
+}
+
+export function addRoomMember(room: Room, userId: string, name: string, at: string): void {
+  room.members.push(userId);
+  if (room.joinRequests) room.joinRequests = room.joinRequests.filter(request => request.userId !== userId);
+  if (room.members.length >= room.size && room.invite) room.invite.closed = true;
+  room.status = statusFromReplies(room);
+  room.events.push({ at, type: 'member_joined', actorId: userId, summary: `${name} joined the room` });
+}
+
 /** collecting while any active member lacks an answer, otherwise ready. */
 export function statusFromReplies(room: Room): RoomStatus {
   const everyoneReplied = room.members.length > 0 && room.members.every((memberId) => Boolean(room.answers[memberId]));

@@ -76,7 +76,7 @@ export async function call(
 export async function createRoom(
   app: TestApp,
   token: string,
-  overrides: Partial<{ name: string; startDate: string; endDate: string; size: number; destination: string; creationRequestId: string }> = {},
+  overrides: Partial<{ name: string; startDate: string; endDate: string; size: number; destination: string; creationRequestId: string; visibility: 'public' | 'private' }> = {},
 ): Promise<{ roomId: string; revision: number }> {
   const res = await call(app, token, 'POST', '/rooms', {
     name: overrides.name ?? SAMPLE_ROOM.name,
@@ -84,6 +84,7 @@ export async function createRoom(
     endDate: overrides.endDate ?? SAMPLE_ROOM.endDate,
     size: overrides.size ?? SAMPLE_ROOM.size,
     destination: overrides.destination ?? SAMPLE_ROOM.destination,
+    visibility: overrides.visibility,
     creationRequestId: overrides.creationRequestId ?? `req-${Math.random().toString(36).slice(2)}`,
   });
   expect(res.status).toBe(201);

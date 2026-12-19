@@ -33,7 +33,9 @@ function deriveOperation(method: string, path: string): string {
     if (m === 'POST') return 'createRoom';
   }
   if (rest[0] === 'rooms' && rest.length >= 2) {
+    if (rest[1] === 'public' && m === 'GET') return rest.length === 2 ? 'listPublicTrips' : 'getPublicTrip';
     if (rest.length === 2 && m === 'GET') return 'getRoom';
+    if (rest.length === 2 && m === 'DELETE') return 'deleteRoom';
     if (rest.length === 3 && rest[2] === 'me') {
       if (m === 'GET') return 'getRoomMe';
       if (m === 'PUT') return 'saveRoomMe';
@@ -41,6 +43,8 @@ function deriveOperation(method: string, path: string): string {
     if (rest.length === 3 && rest[2] === 'invites' && m === 'POST') return 'createInvite';
     if (rest.length === 3 && rest[2] === 'invite-preview' && m === 'POST') return 'invitePreview';
     if (rest.length === 3 && rest[2] === 'join' && m === 'POST') return 'joinRoom';
+    if (rest.length === 3 && rest[2] === 'join-requests' && m === 'POST') return 'requestToJoin';
+    if (rest.length === 4 && rest[2] === 'join-requests' && m === 'POST') return 'decideJoinRequest';
     if (rest.length === 3 && rest[2] === 'preview' && m === 'POST') return 'preview';
     if (rest.length === 3 && rest[2] === 'proposals' && m === 'POST') return 'createProposal';
     if (rest.length === 3 && rest[2] === 'vote' && m === 'PUT') return 'castVote';
@@ -112,7 +116,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
     cors({
       origin: (origin) => isLocalOrigin(origin),
       allowHeaders: ['Authorization', 'Content-Type'],
-      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       exposeHeaders: ['X-Request-Id'],
     }),
   );

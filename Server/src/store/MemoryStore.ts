@@ -3,6 +3,7 @@ import type { Store, StoreClock, UpdateResult } from './Store';
 
 export class MemoryStore implements Store {
   private rooms = new Map<string, Room>();
+  private deletedRoomIds = new Set<string>();
   private profiles = new Map<string, UserProfile>();
 
   constructor(private readonly now: StoreClock = () => new Date()) {}
@@ -13,7 +14,7 @@ export class MemoryStore implements Store {
   }
 
   async createRoom(room: Room): Promise<boolean> {
-    if (this.rooms.has(room.roomId)) return false;
+    if (this.rooms.has(room.roomId) || this.deletedRoomIds.has(room.roomId)) return false;
     this.rooms.set(room.roomId, structuredClone(room));
     return true;
   }
@@ -35,6 +36,15 @@ export class MemoryStore implements Store {
 
   async listRooms(): Promise<Room[]> {
     return [...this.rooms.values()].map((room) => structuredClone(room));
+  }
+
+  async deleteRoom(roomId: string, expectedRevision: number): Promise<UpdateResult<null>> {
+    const stored = this.rooms.get(roomId);
+    if (!stored) return { ok: false, reason: 'not_found' };
+    if (stored.revision !== expectedRevision) return { ok: false, reason: 'revision_mismatch', currentRevision: stored.revision };
+    this.rooms.delete(roomId);
+    this.deletedRoomIds.add(roomId);
+    return { ok: true, revision: expectedRevision + 1, value: null };
   }
 
   async getProfile(userId: string): Promise<UserProfile | null> {

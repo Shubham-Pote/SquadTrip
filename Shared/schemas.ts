@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DECISIONS, ORIGINS, PREVIEW_KINDS, PROFILE_AVATARS, ROOM_STATUSES } from './types';
+import { DECISIONS, FLEXIBLE_ASPECTS, ORIGINS, PREVIEW_KINDS, PROFILE_AVATARS, ROOM_STATUSES, TRAVEL_STYLES } from './types';
 import { isValidIsoDate } from './dates';
 import { MAX_BUDGET_PAISE } from './money';
 
@@ -23,12 +23,15 @@ const uniqueStrings = (min: number, max: number) =>
     .refine((items) => new Set(items).size === items.length, 'Choose each option once');
 
 const preferenceFields = {
-  origin: OriginSchema,
+  origin: z.string().trim().min(1, 'Enter your departure city').max(100),
   earliestDeparture: IsoDateSchema,
   latestReturn: IsoDateSchema,
   budgetPaise: PaiseSchema,
   interests: uniqueStrings(1, 20),
   firmNeeds: uniqueStrings(0, 10),
+  travelStyle: z.enum(TRAVEL_STYLES).optional(),
+  flexibleAspects: z.array(z.enum(FLEXIBLE_ASPECTS)).max(FLEXIBLE_ASPECTS.length)
+    .refine(items => new Set(items).size === items.length, 'Choose each option once').optional(),
 };
 
 type WindowLike = { earliestDeparture: string; latestReturn: string };
@@ -62,6 +65,8 @@ export const CreateRoomSchema = z
   });
 
 export const InviteSecretSchema = z.object({ secret: z.string().trim().min(16).max(200) });
+export const JoinRequestDecisionSchema = z.object({ decision: z.enum(['approve', 'decline']) });
+export const DeleteRoomSchema = z.object({ expectedRevision: z.number().int().positive() });
 export const InvitePreviewSchema = InviteSecretSchema.extend({ details: z.boolean().optional() });
 
 export const PreviewRequestSchema = z.object({

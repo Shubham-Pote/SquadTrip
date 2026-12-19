@@ -4,13 +4,14 @@ import { Lock, Refresh, SignOut, Squad, Calendar, Chevron, Luggage } from "./com
 import { motion, MotionConfig, useReducedMotion, useSpring } from "motion/react";
 import type { DevUserView, MeView, RoomSummary, SignInResponse } from "../../Shared/types";
 import { api, dates } from "./home";
-import { TripPanel } from "./TripPanel";
+import { TripPanel } from "./TripRoom";
 import { Portrait } from "./Portrait";
 import * as Progress from "@radix-ui/react-progress";
 import "./index.css";
 import { CreateTrip } from "./CreateTrip";
 import { JoinTrip } from "./JoinTrip";
 import { Profile } from "./Profile";
+import { FindTrips } from "./FindTrips";
 
 function AdventureTile({ kind, title, onClick }: {
   kind: string; title: string; onClick?: () => void;
@@ -43,11 +44,13 @@ function Brand() {
 }
 
 function Lobby({ user, onUser }: {user: DevUserView; onUser: (user: DevUserView) => void}) {
-  const [panel, setPanel] = useState<string | null>(null);
   const [path, setPath] = useState(location.pathname);
+  const roomId = /^\/rooms\/([\w-]+)\/?$/.exec(path)?.[1];
+  const findTripId = /^\/find\/([\w-]+)\/?$/.exec(path)?.[1];
+  const finding = path === "/find" || !!findTripId;
   const joining = path === "/join" || path.startsWith("/join/");
   const profile = path === "/profile";
-  const inSetup = joining || profile || path === "/create";
+  const inSetup = joining || profile || finding || path === "/create" || !!roomId;
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
@@ -70,9 +73,9 @@ function Lobby({ user, onUser }: {user: DevUserView; onUser: (user: DevUserView)
 
   useEffect(() => { if (!inSetup) void refresh(); }, [inSetup]);
   useEffect(() => {
-    document.title = profile ? "My Profile | SquadTrip" : joining ? "Join a Trip | SquadTrip" : inSetup ? "Create a Trip | SquadTrip" : "My Trips | SquadTrip";
+    document.title = roomId ? "Trip Room | SquadTrip" : finding ? "Find Trips | SquadTrip" : profile ? "My Profile | SquadTrip" : joining ? "Join a Trip | SquadTrip" : inSetup ? "Create a Trip | SquadTrip" : "My Trips | SquadTrip";
     if (inSetup) window.scrollTo(0, 0);
-  }, [joining, inSetup, profile]);
+  }, [joining, inSetup, profile, roomId, finding, findTripId]);
 
   function enter(route: string) {
     history.pushState({fromHome: true}, "", route);
@@ -84,11 +87,16 @@ function Lobby({ user, onUser }: {user: DevUserView; onUser: (user: DevUserView)
       history.back();
       return;
     }
-    history.replaceState(null, "", "/");
-    setPath("/");
-    if (roomId) setPanel(roomId);
+    const route = roomId ? `/rooms/${roomId}` : "/";
+    history.replaceState(null, "", route);
+    setPath(route);
   }
 
+  if (roomId) return <TripPanel key={roomId} roomId={roomId} user={user} onClose={() => exit()}/>;
+  if (finding) return <FindTrips key={findTripId ?? "find"} tripId={findTripId} onBack={() => {
+    if (findTripId && !history.state?.fromHome) { history.replaceState(null, "", "/find"); setPath("/find"); }
+    else exit();
+  }} onSelect={id => enter(`/find/${id}`)} onMemberRoom={id => enter(`/rooms/${id}`)}/>;
   if (profile) return <Profile onExit={exit} onUser={onUser}/>;
   if (joining) return <JoinTrip onExit={exit}/>;
   if (inSetup) return <CreateTrip onExit={exit}/>;
@@ -112,7 +120,7 @@ function Lobby({ user, onUser }: {user: DevUserView; onUser: (user: DevUserView)
       <div className="tiles">
         <AdventureTile title="Create a Trip" kind="create" onClick={() => enter("/create")}/>
         <AdventureTile title="Join a Trip" kind="join" onClick={() => enter("/join")}/>
-        <AdventureTile title="Find Trips" kind="find"/>
+        <AdventureTile title="Find Trips" kind="find" onClick={() => enter("/find")}/>
       </div>
       <section id="trips" tabIndex={-1} aria-labelledby="trip-heading" aria-busy={busy}>
         <div className="section-title">
@@ -122,7 +130,7 @@ function Lobby({ user, onUser }: {user: DevUserView; onUser: (user: DevUserView)
         {error && <p role="alert">{error}</p>}
         {!busy && !error && !rooms.length && <div className="empty"><Luggage size={32}/><div><strong>No trips yet</strong>
           <p>Start a trip or join one with an invitation link.</p></div></div>}
-        {rooms.map(trip => <button className="trip" key={trip.roomId} onClick={() => setPanel(trip.roomId)}>
+        {rooms.map(trip => <button className="trip" key={trip.roomId} onClick={() => enter(`/rooms/${trip.roomId}`)}>
           <span className="thumb" aria-hidden="true"/>
           <span className="identity">
             <strong>{trip.name}</strong>
@@ -142,10 +150,6 @@ function Lobby({ user, onUser }: {user: DevUserView; onUser: (user: DevUserView)
         </button>)}
       </section>
     </main>
-    {panel && <TripPanel roomId={panel} onClose={() => {
-      history.replaceState(null, "", "/");
-      setPanel(null);
-    }}/>}
   </div>;
 }
 

@@ -79,6 +79,10 @@ export function registerPreferenceRoutes(api: Hono<AppEnv>, deps: AppDeps): void
     const result = await updateOrThrow(deps.store, roomId, body.expectedRevision, (draft) => {
       if (!draft.members.includes(userId)) throw new AppError(404, 'room_not_found', 'Room not found.');
       const previous = draft.answers[userId];
+      const travelStyle = body.travelStyle ?? previous?.travelStyle;
+      const flexibleAspects = body.flexibleAspects ?? previous?.flexibleAspects;
+      if (travelStyle) preference.travelStyle = travelStyle;
+      if (flexibleAspects) preference.flexibleAspects = [...flexibleAspects].sort();
       const changed = !previous || JSON.stringify(previous) !== JSON.stringify(preference);
       draft.answers[userId] = preference;
 
