@@ -1,8 +1,10 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedShell } from './components/Shell';
 import ComparePlans from './pages/ComparePlans';
-import CreateRoom from './pages/CreateRoom';
+import { LoadingBlock } from './components/ui';
 import Dashboard from './pages/Dashboard';
+import Passage from './pages/Passage';
 import History from './pages/History';
 import Itinerary from './pages/Itinerary';
 import JoinRoom from './pages/JoinRoom';
@@ -13,14 +15,25 @@ import Settings from './pages/Settings';
 import SignIn from './pages/SignIn';
 import VotePanel from './pages/VotePanel';
 
+const desktop = window.matchMedia('(min-width: 960px)');
+const CreateRoom = lazy(() => import('./pages/CreateRoom'));
+
 export default function App() {
+  const [showPassage, setShowPassage] = useState(desktop.matches);
+  useEffect(() => {
+    const update = () => setShowPassage(desktop.matches);
+    desktop.addEventListener('change', update);
+    return () => desktop.removeEventListener('change', update);
+  }, []);
+
   return (
     <Routes>
       <Route path="/signin" element={<SignIn />} />
       <Route path="/join/:roomId" element={<JoinRoom />} />
-      <Route element={<ProtectedShell />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/rooms/new" element={<CreateRoom />} />
+      <Route element={<ProtectedShell showPassage={showPassage} />}>
+        <Route path="/" element={<Passage showPassage={showPassage} />} />
+        <Route path="/trips" element={<Dashboard />} />
+        <Route path="/rooms/new" element={<Suspense fallback={<div className="page-center"><LoadingBlock label="Preparing your adventure…" /></div>}><CreateRoom /></Suspense>} />
         <Route path="/rooms/:roomId" element={<Room />} />
         <Route path="/rooms/:roomId/preferences" element={<Preferences />} />
         <Route path="/rooms/:roomId/compare" element={<ComparePlans />} />

@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
 import { CreateRoomSchema } from '../../../Shared/schemas';
-import type { Room } from '../../../Shared/types';
+import type { PublicTrip, Room } from '../../../Shared/types';
 import type { AppDeps, AppEnv } from '../context';
 import { deriveRoomId } from '../lib/ids';
 import { projectRoom, projectRoomSummary } from '../lib/projection';
@@ -8,6 +8,17 @@ import { AppError } from '../lib/errors';
 import { nowIso, parseBody, requireMemberRoom, resolveMemberNames, resolveName, setRevision } from './helpers';
 
 export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
+  api.get('/rooms/public', async (c) => {
+    c.set('operation', 'listPublicTrips');
+    const rooms = await deps.store.listRooms();
+    const trips: PublicTrip[] = rooms
+      .filter((room) => room.visibility === 'public')
+      .map(({ roomId, name, startDate, endDate, destination, size, members }) => ({
+        roomId, name, startDate, endDate, destination, size, memberCount: members.length,
+      }));
+    c.header('Cache-Control', 'no-store');
+    return c.json({ trips });
+  });
   api.get('/rooms', async (c) => {
     c.set('operation', 'listRooms');
     const userId = c.get('userId');
@@ -36,6 +47,7 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       endDate: body.endDate,
       size: body.size,
       destination,
+      visibility: body.visibility,
       members: [userId],
       answers: {},
       revision: 1,
@@ -60,6 +72,7 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       existing.startDate === room.startDate &&
       existing.endDate === room.endDate &&
       existing.size === room.size &&
+      (existing.visibility ?? 'private') === body.visibility &&
       (existing.destination ?? undefined) === destination;
     if (!sameRequest) {
       throw new AppError(409, 'creation_conflict', 'That creation request was already used for a different trip.');

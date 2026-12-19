@@ -208,7 +208,7 @@ export default function Preferences() {
         <Card>
           <h2>Trip unavailable</h2>
           <p className="muted">You are not a member of this trip, or the room no longer exists.</p>
-          <Button variant="subtle" to="/">
+          <Button variant="subtle" to="/trips">
             Back to My trips
           </Button>
         </Card>
@@ -220,7 +220,7 @@ export default function Preferences() {
       <div className="narrow">
         <Card>
           <ErrorNote>{loadError || 'Could not load this room.'}</ErrorNote>
-          <Button variant="subtle" to="/">
+          <Button variant="subtle" to="/trips">
             Back to My trips
           </Button>
         </Card>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Users } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Globe, LockKeyhole, Users } from 'lucide-react';
 import type { RoomSummary } from '../../../Shared/types';
 import { PACKAGES } from '../../../Data/packages';
 import { dayRangeLabel, formatDateRange, formatDateTime, monthLabel } from '../lib/format';
@@ -32,6 +32,10 @@ export function TripCard({ room, featured = false }: { room: RoomSummary; featur
           <StatusBadge status={room.status} />
         </div>
         <div className="trip-card-meta">
+          <span className="meta-item">
+            {room.visibility === 'public' ? <Globe size={14} aria-hidden="true" /> : <LockKeyhole size={14} aria-hidden="true" />}
+            {room.visibility === 'public' ? 'Public' : 'Private'}
+          </span>
           <span className={`role-chip ${room.role === 'organiser' ? 'role-chip-organiser' : ''}`}>
             {room.role === 'organiser' ? 'Organiser' : 'Member'}
           </span>

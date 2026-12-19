@@ -141,7 +141,7 @@ export default function PlanChanges() {
         <Card>
           <h2>{pageError.notFound ? 'Trip unavailable' : 'Could not load changes'}</h2>
           <ErrorNote>{pageError.message}</ErrorNote>
-          <Button variant="subtle" to="/">
+          <Button variant="subtle" to="/trips">
             Back to My trips
           </Button>
         </Card>

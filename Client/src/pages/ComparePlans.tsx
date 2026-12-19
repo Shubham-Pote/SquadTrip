@@ -124,7 +124,7 @@ export default function ComparePlans() {
                 Try again
               </Button>
             ) : null}
-            <Button variant="subtle" to="/">
+            <Button variant="subtle" to="/trips">
               Back to My trips
             </Button>
           </div>

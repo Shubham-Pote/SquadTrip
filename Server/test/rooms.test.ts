@@ -23,6 +23,7 @@ describe('02 create a room', () => {
     const room = await getRoom(app, token, created.data.roomId);
     expect(room).toMatchObject({
       name: 'Winter Escape',
+      visibility: 'private',
       organiserId: 'rahul',
       startDate: '2026-12-24',
       endDate: '2026-12-28',
@@ -66,6 +67,30 @@ describe('02 create a room', () => {
     expect(a.data.roomId).toBe(b.data.roomId);
     const rooms = await call(app, token, 'GET', '/rooms');
     expect(rooms.data.rooms).toHaveLength(1);
+  });
+
+  test('public visibility is saved, discoverable and included in idempotency checks', async () => {
+    const { app } = makeTestApp();
+    const owner = await signIn(app, 'rahul');
+    const other = await signIn(app, 'sneha');
+    const created = await call(app, owner, 'POST', '/rooms', { ...baseBody, visibility: 'public' });
+    expect(created.status).toBe(201);
+    const roomId = created.data.roomId;
+    expect((await getRoom(app, owner, roomId)).visibility).toBe('public');
+    const ownTrips = await call(app, owner, 'GET', '/rooms');
+    expect(ownTrips.data.rooms[0].visibility).toBe('public');
+    const conflict = await call(app, owner, 'POST', '/rooms', { ...baseBody, visibility: 'private' });
+    expect(conflict.status).toBe(409);
+    await createRoom(app, owner, { name: 'Private Trip', creationRequestId: 'private-room' });
+    const publicTrips = await call(app, other, 'GET', '/rooms/public');
+    expect(publicTrips.status).toBe(200);
+    expect(publicTrips.data.trips).toEqual([{
+      roomId, name: baseBody.name, startDate: baseBody.startDate, endDate: baseBody.endDate,
+      destination: baseBody.destination, size: baseBody.size, memberCount: 1,
+    }]);
+    expect((await call(app, other, 'GET', `/rooms/${roomId}`)).status).toBe(404);
+    expect((await call(app, other, 'GET', '/rooms')).data.rooms).toEqual([]);
+    expect((await call(app, owner, 'POST', '/rooms', { ...baseBody, creationRequestId: 'bad-visibility', visibility: 'everyone' })).status).toBe(400);
   });
 
   test('the same creationRequestId from another organiser creates a separate room', async () => {

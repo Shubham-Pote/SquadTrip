@@ -106,7 +106,7 @@ export default function History() {
         <Card>
           <h2>{error.notFound ? 'Trip unavailable' : 'Could not load history'}</h2>
           <ErrorNote>{error.message}</ErrorNote>
-          <Button variant="subtle" to="/">
+          <Button variant="subtle" to="/trips">
             Back to My trips
           </Button>
         </Card>

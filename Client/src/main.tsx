@@ -1,7 +1,7 @@
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import '@fontsource-variable/fraunces';
-import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/lora';
+import '@fontsource-variable/dm-sans';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import './styles/tokens.css';

@@ -888,6 +888,44 @@
   border-top: 1px solid var(--line);
 }
 
+.travel-backdrop {
+  background: var(--travel-backdrop);
+  backdrop-filter: blur(3px);
+}
+
+.travel-dialog {
+  color: var(--ink);
+  background: var(--travel-paper);
+  border: 1.5px solid var(--travel-border);
+  border-radius: var(--travel-dialog-radius);
+  box-shadow: var(--travel-dialog-shadow);
+  animation: fade-rise var(--motion-enter) both;
+}
+
+.travel-dialog .dialog-head {
+  align-items: center;
+}
+
+.travel-dialog .dialog-head h2 {
+  font-size: clamp(24px, 2vw, var(--travel-dialog-title));
+  line-height: 1.2;
+}
+
+.travel-dialog .icon-btn {
+  width: var(--control-h);
+  height: var(--control-h);
+  border-radius: var(--radius-pill);
+  color: var(--travel-muted);
+}
+
+.travel-dialog .icon-btn:hover { background: var(--travel-sunk); }
+.travel-dialog .btn, .join-card .btn { min-height: var(--travel-control-h); font-size: var(--travel-control-text); }
+.travel-dialog .btn-primary, .join-card .btn-primary { box-shadow: var(--travel-action-shadow); }
+.travel-theme .btn-primary .btn-icon { color: var(--travel-gold-light); }
+.travel-theme :focus-visible { outline: 2px solid var(--travel-rust); outline-offset: 3px; }
+.travel-theme .field input:focus-visible { outline: 2px solid var(--travel-rust); outline-offset: 2px; }
+.shell.travel-theme { background: var(--canvas); color: var(--ink); }
+
 @keyframes fade-in {
   from {
     opacity: 0;

@@ -119,7 +119,7 @@ export default function Room() {
                 Try again
               </Button>
             ) : null}
-            <Button variant="subtle" to="/">
+            <Button variant="subtle" to="/trips">
               Back to My trips
             </Button>
           </div>
@@ -188,12 +188,13 @@ export default function Room() {
   return (
     <div className="stack-lg room-page">
       <PageHeader
-        back={{ to: '/', label: 'My trips' }}
+        back={{ to: '/trips', label: 'My trips' }}
         title={room.name}
         badge={<StatusBadge status={room.status} />}
         meta={
           <>
             {formatDateRange(room.startDate, room.endDate)}
+            {room.visibility === 'public' ? ' · Public trip' : ' · Private trip'}
             {room.destination ? ` · Destination hint: ${room.destination}` : ''} · Revision {room.revision}
           </>
         }
@@ -583,7 +584,7 @@ function LeaveTripDialog({
     try {
       await api.post(`/rooms/${room.roomId}/leave`);
       onLeft();
-      navigate('/', { replace: true });
+      navigate('/trips', { replace: true });
     } catch (err) {
       setError(errorText(err));
       setLeaving(false);

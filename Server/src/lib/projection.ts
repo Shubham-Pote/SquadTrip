@@ -115,6 +115,7 @@ export function projectRoom(
     roomId: room.roomId,
     name: room.name,
     organiserId: room.organiserId,
+    visibility: room.visibility ?? 'private',
     startDate: room.startDate,
     endDate: room.endDate,
     size: room.size,
@@ -141,6 +142,7 @@ export function projectRoom(
 
 export function projectRoomSummary(room: Room, callerId: string): RoomSummary {
   return {
+    visibility: room.visibility ?? 'private',
     roomId: room.roomId,
     name: room.name,
     startDate: room.startDate,

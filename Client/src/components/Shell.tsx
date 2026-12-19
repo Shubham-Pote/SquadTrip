@@ -14,7 +14,7 @@ export function Brand({ onDark = false }: { onDark?: boolean }) {
   );
 }
 
-export function ProtectedShell() {
+export function ProtectedShell({ showPassage }: { showPassage: boolean }) {
   const { user, loading, signOut } = useAuth();
   const location = useLocation();
 
@@ -30,36 +30,42 @@ export function ProtectedShell() {
     return <Navigate to={`/signin?next=${next}`} replace />;
   }
 
+  const immersive = (showPassage && location.pathname === '/') || location.pathname === '/rooms/new';
+  const trips = location.pathname === '/' || location.pathname === '/trips';
   const navClass = ({ isActive }: { isActive: boolean }) => `topnav-link ${isActive ? 'active' : ''}`;
 
   return (
-    <div className="shell">
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Brand />
-          <nav className="topnav" aria-label="Main">
-            <NavLink to="/" end className={navClass}>
-              <Map size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>My trips</span>
-            </NavLink>
-            <NavLink to="/settings" className={navClass}>
-              <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>Settings</span>
-            </NavLink>
-          </nav>
-          <div className="topbar-user">
-            <Avatar name={user.name} size="sm" />
-            <span className="user-name">{user.name}</span>
-            <Button variant="subtle" size="sm" onClick={signOut}>
-              Sign out
-            </Button>
-          </div>
-        </div>
-      </header>
-      <main id="main" className="main" tabIndex={-1}>
+    <div className={immersive ? undefined : `shell${trips ? ' travel-theme' : ''}`}>
+      {!immersive && (
+        <>
+          <a className="skip-link" href="#main">
+            Skip to content
+          </a>
+          <header className="topbar">
+            <div className="topbar-inner">
+              <Brand />
+              <nav className="topnav" aria-label="Main">
+                <Link to="/trips" className={navClass({ isActive: trips })} aria-current={trips ? 'page' : undefined}>
+                  <Map size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>My trips</span>
+                </Link>
+                <NavLink to="/settings" className={navClass}>
+                  <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Settings</span>
+                </NavLink>
+              </nav>
+              <div className="topbar-user">
+                <Avatar name={user.name} size="sm" />
+                <span className="user-name">{user.name}</span>
+                <Button variant="subtle" size="sm" onClick={signOut}>
+                  Sign out
+                </Button>
+              </div>
+            </div>
+          </header>
+        </>
+      )}
+      <main id="main" className={immersive ? undefined : 'main'} tabIndex={-1}>
         <Outlet />
       </main>
     </div>

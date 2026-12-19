@@ -91,6 +91,8 @@ export type Agreement = {
 
 export type TripEvent = { at: string; type: string; actorId?: string; summary: string };
 
+export type TripVisibility = 'public' | 'private';
+
 export type Room = {
   roomId: string; // opaque, derived from organiserId + creationRequestId
   name: string;
@@ -99,6 +101,7 @@ export type Room = {
   endDate: string;
   size: number; // traveller slots; shrinks by one when a member leaves so a seat never reopens
   destination?: string; // organiser's optional hint, shown in the UI
+  visibility?: TripVisibility; // older stored rooms default to private
   members: string[]; // active member IDs, organiser first
   answers: Record<string, Preference>; // private, never sent whole
   invite?: Invite;
@@ -231,6 +234,7 @@ export type AgreementSharedView = {
 };
 
 export type RoomView = {
+  visibility: TripVisibility;
   roomId: string;
   name: string;
   organiserId: string;
@@ -258,6 +262,7 @@ export type RoomView = {
 };
 
 export type RoomSummary = {
+  visibility: TripVisibility;
   roomId: string;
   name: string;
   startDate: string;
@@ -271,6 +276,8 @@ export type RoomSummary = {
   role: 'organiser' | 'member';
   updatedAt: string;
 };
+
+export type PublicTrip = Pick<RoomSummary, 'roomId' | 'name' | 'startDate' | 'endDate' | 'destination' | 'size' | 'memberCount'>;
 
 export type RoomMeView = {
   roomId: string;

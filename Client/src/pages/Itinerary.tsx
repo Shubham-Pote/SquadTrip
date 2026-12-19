@@ -94,7 +94,7 @@ export default function Itinerary() {
         <Card>
           <h2>{error.notFound ? 'Trip unavailable' : 'Could not load the itinerary'}</h2>
           <ErrorNote>{error.message}</ErrorNote>
-          <Button variant="subtle" to="/">
+          <Button variant="subtle" to="/trips">
             Back to My trips
           </Button>
         </Card>

@@ -52,6 +52,7 @@ export const CreateRoomSchema = z
     endDate: IsoDateSchema,
     size: z.number().int('Use a whole number').min(2, 'A trip needs at least 2 travellers').max(12, 'Up to 12 travellers'),
     destination: z.string().trim().min(1).max(60).optional(),
+    visibility: z.enum(['public', 'private']).default('private'),
     creationRequestId: z.string().trim().min(1).max(100),
   })
   .superRefine((value, ctx) => {

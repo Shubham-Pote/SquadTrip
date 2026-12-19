@@ -4,3 +4,9 @@ Client/dist/
 Server/.data/
 *.log
 .audit/
+
+# Local working notes, design specifications and review artifacts.
+/.agents/
+/Docs/*
+!/Docs/SquadTrip_Detailed_Project_Guide.pdf
+/SquadTrip_Two_Person_Playbook.pdf

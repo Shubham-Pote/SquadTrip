@@ -7,6 +7,7 @@ import { Button, Card, ErrorNote, LoadingBlock, Skeleton } from '../components/u
 import { useAuth } from '../context/AuthContext';
 import { api, ApiError, errorText } from '../lib/api';
 import { clearPendingInvite, getPendingInvite, setPendingInvite } from '../lib/session';
+import invitationArt from './join-invitation.webp';
 
 const TERMINAL_INVITE_ERRORS: Record<string, string> = {
   invite_invalid: "This invite link isn't valid. Ask the organiser for a fresh one.",
@@ -18,19 +19,13 @@ const TERMINAL_INVITE_ERRORS: Record<string, string> = {
 
 function JoinShell({ children }: { children: ReactNode }) {
   return (
-    <div className="join-page">
+    <main className="join-page travel-theme">
       <Brand />
       <Card className="join-card">
-        <div className="join-band" aria-hidden="true">
-          <svg viewBox="0 0 480 96" preserveAspectRatio="xMidYMid slice" focusable="false">
-            <path d="M-20 58 C 90 18, 180 98, 280 58 S 430 18, 500 62" />
-            <path d="M-20 82 C 100 42, 190 122, 290 82 S 440 44, 500 88" />
-            <path d="M-20 104 C 110 70, 200 142, 300 106 S 450 72, 500 112" />
-          </svg>
-        </div>
+        <img className="join-envelope" src={invitationArt} alt="" aria-hidden="true" />
         <div className="join-card-body">{children}</div>
       </Card>
-    </div>
+    </main>
   );
 }
 
@@ -148,7 +143,7 @@ export default function JoinRoom() {
               Try again
             </Button>
           ) : null}
-          <Button variant="subtle" to={user ? '/' : '/signin'}>
+          <Button variant="subtle" to={user ? '/trips' : '/signin'}>
             {user ? 'Go to My trips' : 'Sign in'}
           </Button>
         </div>
@@ -175,13 +170,13 @@ export default function JoinRoom() {
         </p>
         <div className="button-row">
           <Button variant="primary" icon={UserPlus} onClick={() => void join()} loading={joining} loadingLabel="Joining…">
-            Join {roomName}
+            Join Trip
           </Button>
           <Button variant="subtle" onClick={notNow} disabled={joining}>
             Not now
           </Button>
         </div>
-        <p className="fine-print">The invite secret was removed from the address bar as soon as this page opened.</p>
+        <p className="fine-print">Your invitation has been checked. Your private preferences stay yours.</p>
       </JoinShell>
     );
   }

@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Link2, Plus, RefreshCw, Users } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Compass, Link2, Plus, RefreshCw, Users } from 'lucide-react';
 import type { RoomSummary } from '../../../Shared/types';
 import { PageHeader } from '../components/PageHeader';
 import { TripCard } from '../components/TripCard';
-import { Button, Card, ErrorNote, Field, Skeleton } from '../components/ui';
+import { Button, Card, ErrorNote, Skeleton } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { api, errorText } from '../lib/api';
-import { setPendingInvite } from '../lib/session';
+import { InviteLinkForm } from '../components/InviteLinkForm';
 
 const STEPS = [
   { icon: Users, title: 'Reply privately', copy: 'Everyone shares limits only they can see.' },
@@ -15,15 +14,11 @@ const STEPS = [
   { icon: Link2, title: 'Approve and go', copy: 'Vote together, then get the shared itinerary.' },
 ];
 
-export default function Dashboard() {
+export default function Dashboard({ onFindTrips }: { onFindTrips?: () => void } = {}) {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [linkInput, setLinkInput] = useState('');
-  const [linkError, setLinkError] = useState('');
-
   const load = useCallback(async () => {
     setError('');
     try {
@@ -43,31 +38,6 @@ export default function Dashboard() {
     return () => window.removeEventListener('focus', onFocus);
   }, [load]);
 
-  const openInviteLink = (event: FormEvent) => {
-    event.preventDefault();
-    setLinkError('');
-    const raw = linkInput.trim();
-    if (!raw) {
-      setLinkError('Paste the invite link a friend sent you.');
-      return;
-    }
-    try {
-      const url = new URL(raw, window.location.origin);
-      const match = /^\/join\/([^/]+)\/?$/.exec(url.pathname);
-      const secret = new URLSearchParams(url.hash.replace(/^#/, '')).get('invite');
-      if (!match || !secret) {
-        setLinkError('That does not look like a SquadTrip invite link (expected /join/<room>#invite=<secret>).');
-        return;
-      }
-      const roomId = decodeURIComponent(match[1]);
-      setPendingInvite({ roomId, secret });
-      setLinkInput('');
-      navigate(`/join/${encodeURIComponent(roomId)}`);
-    } catch {
-      setLinkError('That does not look like a valid invite link.');
-    }
-  };
-
   const header = (
     <PageHeader
       eyebrow={`Hi ${user?.name ?? ''}`}
@@ -78,6 +48,7 @@ export default function Dashboard() {
           <Button variant="subtle" size="sm" icon={RefreshCw} onClick={() => void load()}>
             Refresh
           </Button>
+          {onFindTrips && <Button variant="subtle" size="sm" icon={Compass} onClick={onFindTrips}>Find Trips</Button>}
           <Button to="/rooms/new" variant="primary" icon={Plus}>
             Create a trip
           </Button>
@@ -107,19 +78,7 @@ export default function Dashboard() {
           <p className="eyebrow">Join a trip</p>
           <h3>Have an invite link?</h3>
           <p className="muted small">Paste it here to join a friend's room.</p>
-          <form className="invite-open-form" onSubmit={openInviteLink} noValidate>
-            <Field label="Invite link" error={linkError} className="invite-open-field">
-              <input
-                type="text"
-                placeholder="http://localhost:5173/join/rm_…#invite=…"
-                value={linkInput}
-                onChange={(event) => setLinkInput(event.target.value)}
-              />
-            </Field>
-            <Button type="submit" variant="secondary" className="invite-open-btn">
-              Open invite
-            </Button>
-          </form>
+          <InviteLinkForm />
         </div>
       </Card>
 

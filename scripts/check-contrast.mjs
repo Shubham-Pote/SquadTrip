@@ -1,4 +1,4 @@
-// WCAG contrast check over the Editorial Trail token pairs used in the client.
+// WCAG contrast check over the Editorial Trail and travel token pairs used in the client.
 // Reads Client/src/styles/tokens.css so the check stays in sync with the single token source.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,8 @@ const tokenPath = resolve(here, '../Client/src/styles/tokens.css');
 const css = readFileSync(tokenPath, 'utf8');
 
 const tokens = {};
-for (const match of css.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
+const root = css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? '';
+for (const match of root.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
   tokens[`--${match[1]}`] = match[2].trim();
 }
 
@@ -111,6 +112,17 @@ check('danger on surface', '--danger', '--surface');
 check('ember on ember-tint', '--ember', '--ember-tint');
 check('ember on surface', '--ember', '--surface');
 check('muted on pine-tint (private fine print)', '--muted', '--pine-tint');
+
+/* Illustrated travel controls */
+for (const surface of ['--travel-paper', '--travel-raised', '--travel-ticket', '--travel-sunk']) {
+  check(`travel ink on ${surface}`, '--travel-ink', surface);
+  check(`travel muted on ${surface}`, '--travel-muted', surface);
+  check(`travel control border on ${surface}`, '--travel-border', surface, 3);
+  check(`travel focus on ${surface}`, '--travel-rust', surface, 3);
+}
+for (const background of ['--travel-ink', '--travel-navy-hover', '--travel-navy-active', '--travel-rust-deep', '--travel-rust-hover']) {
+  check(`travel paper label on ${background}`, '--travel-raised', background);
+}
 
 /* Sign-in hero */
 check('on-dark on hero-start', '--on-dark', '--hero-start');

@@ -1,4 +1,4 @@
-/* Editorial Trail design tokens. Every colour, font, space, radius, shadow and motion value lives here. */
+/* Editorial Trail and illustrated travel design tokens. */
 :root {
   color-scheme: light;
 
@@ -45,6 +45,33 @@
   --historical-border: #cfdad4;
   --focus-ring: rgba(31, 93, 79, 0.28);
 
+  /* Illustrated travel surfaces and controls */
+  --travel-ink: #161746;
+  --travel-navy-hover: #242765;
+  --travel-navy-active: #0d1037;
+  --travel-paper: #fff3da;
+  --travel-raised: #fff9eb;
+  --travel-ticket: #ffedc7;
+  --travel-sunk: #f8e6bf;
+  --travel-selected: #f1d49c;
+  --travel-rust: #a34220;
+  --travel-rust-deep: #a63e20;
+  --travel-rust-hover: #b04425;
+  --travel-gold: #b88239;
+  --travel-border: #a56e37;
+  --travel-gold-light: #ffd37c;
+  --travel-muted: #654a38;
+  --travel-frame: #0e4347;
+  --travel-rule: #77624691;
+  --travel-control-h: 48px;
+  --travel-control-text: 16px;
+  --travel-dialog-title: 30px;
+  --travel-dialog-radius: 16px;
+  --travel-dialog-shadow: inset 0 0 0 4px #f0d3a0, inset 0 0 0 5px #bc863f, 0 12px 40px #16232655;
+  --travel-action-shadow: inset 0 0 0 1px #f5ca6d40, 0 3px 0 #9e642c;
+  --travel-backdrop: rgba(19, 35, 44, .43);
+  --travel-motion: 320ms cubic-bezier(.2,.8,.2,1);
+
   /* Decorative, overlay and surface helpers */
   --hero-start: #163b31;
   --hero-end: #1f5d4f;
@@ -73,8 +100,8 @@
   --gradient-ticket: linear-gradient(140deg, #1f5d4f 0%, #4c8a77 100%);
 
   /* Typography */
-  --font-display: 'Fraunces Variable', Georgia, serif;
-  --font-ui: 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Lora Variable', Georgia, serif;
+  --font-ui: 'DM Sans Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --text-display: 44px;
   --leading-display: 1.08;
@@ -150,6 +177,24 @@
   --z-topbar: 20;
   --z-sticky-action: 30;
   --z-dialog: 50;
+}
+
+.travel-theme {
+  --canvas: var(--travel-paper);
+  --surface: var(--travel-raised);
+  --surface-sunk: var(--travel-sunk);
+  --surface-sunk-strong: var(--travel-selected);
+  --line: #dcc096;
+  --line-strong: var(--travel-border);
+  --ink: var(--travel-ink);
+  --ink-soft: var(--travel-ink);
+  --muted: var(--travel-muted);
+  --pine: var(--travel-ink);
+  --pine-hover: var(--travel-navy-hover);
+  --pine-active: var(--travel-navy-active);
+  --pine-tint: var(--travel-ticket);
+  --pine-border: var(--travel-border);
+  --focus-ring: var(--travel-rust);
 }
 
 @media (max-width: 640px) {

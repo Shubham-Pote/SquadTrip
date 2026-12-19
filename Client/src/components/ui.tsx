@@ -412,12 +412,16 @@ export function Dialog({
   children,
   footer,
   size = 'md',
+  appearance = 'default',
+  initialFocus,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md';
+  appearance?: 'default' | 'travel' | 'invitation';
+  initialFocus?: string;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -428,34 +432,37 @@ export function Dialog({
   useEffect(() => {
     restoreRef.current = document.activeElement;
     const panel = panelRef.current;
+    if (!panel) return;
     const previousOverflow = document.body.style.overflow;
+    const appRoot = document.getElementById('root');
+    const previousInert = appRoot?.inert;
     document.body.style.overflow = 'hidden';
-    if (panel) {
-      const first = panel.querySelector<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      (first ?? panel).focus();
-    }
+    if (appRoot) appRoot.inert = true;
+    const tabbable = () => Array.from(panel.querySelectorAll<HTMLElement>(
+      'a[href], button, input, select, textarea, [tabindex]',
+    )).filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length > 0 &&
+      getComputedStyle(node).visibility !== 'hidden');
+    const first = panel.querySelector<HTMLElement>(initialFocus ?? '[data-dialog-autofocus]:not([disabled])');
+    (first ?? tabbable()[0] ?? panel).focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
         return;
       }
-      if (event.key !== 'Tab' || !panelRef.current) return;
-      const nodes = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((node) => node.getClientRects().length > 0);
+      if (event.key !== 'Tab') return;
+      const nodes = tabbable();
       if (nodes.length === 0) {
         event.preventDefault();
-        panelRef.current.focus();
+        panel.focus();
         return;
       }
       const first = nodes[0];
       const last = nodes[nodes.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (!panel.contains(document.activeElement) || document.activeElement === panel) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -467,20 +474,24 @@ export function Dialog({
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
+      if (appRoot) appRoot.inert = previousInert ?? false;
       const previous = restoreRef.current;
       if (previous instanceof HTMLElement && document.contains(previous)) previous.focus();
+      else document.getElementById('main')?.focus();
     };
-  }, []);
+  }, [initialFocus]);
+
+  const themed = appearance !== 'default';
 
   return createPortal(
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop${themed ? ' travel-backdrop' : ''}${appearance === 'invitation' ? ' invitation-backdrop' : ''}`}
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCloseRef.current();
       }}
     >
-      <div ref={panelRef} className={`modal card dialog dialog-${size}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <div ref={panelRef} className={`modal card dialog dialog-${size}${themed ? ' travel-theme travel-dialog' : ''}${appearance === 'invitation' ? ' invitation-dialog' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="dialog-head">
           <h2 id={titleId}>{title}</h2>
           <IconButton icon={X} label="Close dialog" variant="ghost" onClick={() => onCloseRef.current()} />

@@ -288,6 +288,8 @@
   width: 100%;
 }
 
+.invite-field-row { display: contents; }
+
 .invite-open-field {
   flex: 1 1 200px;
 }
@@ -581,39 +583,32 @@
   justify-content: center;
   gap: var(--space-5);
   padding: var(--space-6) var(--page-gutter);
-  background: var(--canvas);
+  background: var(--travel-paper);
 }
 
 .join-card {
   width: min(520px, 100%);
   padding: 0;
   overflow: hidden;
+  background: var(--travel-paper);
+  border: 1.5px solid var(--travel-border);
+  border-radius: var(--travel-dialog-radius);
+  box-shadow: var(--travel-dialog-shadow);
+  animation: fade-rise var(--motion-enter) both;
 }
 
-.join-band {
-  height: 72px;
-  background: var(--pine-tint);
-  color: var(--pine);
-  border-bottom: 1px solid var(--pine-border);
-}
-
-.join-band svg {
-  width: 100%;
-  height: 100%;
-}
-
-.join-band path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  opacity: 0.4;
+.join-envelope {
+  width: 134px;
+  height: 94px;
+  object-fit: contain;
+  margin: var(--space-6) auto 0;
 }
 
 .join-card-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-8);
+  padding: var(--space-4) var(--space-8) var(--space-8);
 }
 
 .join-card-body h1 {
@@ -622,10 +617,36 @@
 
 .join-title {
   font-family: var(--font-display);
-  font-size: var(--text-h1);
-  line-height: var(--leading-h1);
-  font-weight: 600;
+  font-size: var(--travel-dialog-title);
+  line-height: 1.2;
+  font-weight: 650;
   overflow-wrap: anywhere;
+}
+
+.join-card-body .button-row .btn {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.25;
+  padding-block: var(--space-2);
+}
+
+.join-card-body .eyebrow { margin: 0; }
+
+@media (min-width: 960px) {
+  .join-page {
+    background: linear-gradient(var(--travel-backdrop), var(--travel-backdrop)), url('../pages/passage-background.webp') center / cover no-repeat;
+  }
+  .join-page > .brand {
+    background: var(--travel-raised);
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+    border: 1px solid var(--travel-border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-popover);
+  }
+  .join-card-body { text-align: center; }
+  .join-card-body .button-row { justify-content: center; }
+  .join-card-body .note { text-align: left; }
 }
 
 .join-card-body .fine-print {
