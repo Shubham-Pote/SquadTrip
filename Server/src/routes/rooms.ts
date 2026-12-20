@@ -1,12 +1,12 @@
 import type { Hono } from 'hono';
-import { CreateRoomSchema, DeleteRoomSchema, JoinRequestDecisionSchema } from '../../../Shared/schemas';
+import { CreateRoomSchema, RoomRevisionSchema, JoinRequestDecisionSchema, JoinRequestSchema } from '../../../Shared/schemas';
 import type { PublicTrip, Room } from '../../../Shared/types';
 import type { AppDeps, AppEnv } from '../context';
 import { deriveRoomId } from '../lib/ids';
 import { projectPublicTrip, projectRoom, projectRoomSummary } from '../lib/projection';
 import { AppError } from '../lib/errors';
-import { assertOrganiser, getRoomOrThrow, mapUpdateFailure, nowIso, parseBody, requireMemberRoom, resolveMemberIdentities, resolveName, setRevision, updateRoomWithRetry } from './helpers';
-import { acceptsPublicRequests, addRoomMember } from '../domain/room';
+import { assertOrganiser, getRoomOrThrow, mapUpdateFailure, nowIso, parseBody, requireMemberRoom, resolveMemberIdentities, resolveName, setRevision, updateOrThrow, updateRoomWithRetry } from './helpers';
+import { acceptsPublicRequests, addRoomMember, isRoomOpen } from '../domain/room';
 
 export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
   api.get('/destinations', (c) => c.json({
@@ -41,6 +41,7 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     if (room.members.includes(userId)) return c.json({ status: 'member' });
     const prior = room.joinRequests?.find(request => request.userId === userId);
     if (prior) return c.json({ status: prior.status });
+    const { application } = await parseBody(c, JoinRequestSchema);
 
     const { revision, value } = await updateRoomWithRetry(deps.store, roomId, current => {
       if (current.visibility !== 'public') throw new AppError(404, 'room_not_found', 'Room not found.');
@@ -49,7 +50,7 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       if (existing) return () => existing.status;
       if (!acceptsPublicRequests(current)) throw new AppError(409, 'room_not_open', 'This trip is no longer accepting join requests.');
       return draft => {
-        (draft.joinRequests ??= []).push({ userId, status: 'pending', requestedAt: nowIso(deps) });
+        (draft.joinRequests ??= []).push({ userId, status: 'pending', requestedAt: nowIso(deps), application });
         return 'pending';
       };
     });
@@ -113,6 +114,7 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       endDate: body.endDate,
       size: body.size,
       destination,
+      description: body.description,
       visibility: body.visibility,
       members: [userId],
       answers: {},
@@ -135,6 +137,7 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     const sameRequest =
       existing.organiserId === userId &&
       existing.name === room.name &&
+      existing.description === room.description &&
       existing.startDate === room.startDate &&
       existing.endDate === room.endDate &&
       existing.size === room.size &&
@@ -153,10 +156,29 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     const roomId = c.req.param('id');
     const room = await requireMemberRoom(deps.store, roomId, userId);
     const applicants = room.organiserId === userId ? (room.joinRequests ?? []).filter(request => request.status === 'pending').map(request => request.userId) : [];
-    const memberIdentities = await resolveMemberIdentities(deps.store, [...new Set([...room.members, ...applicants])]);
+    const respondents = room.organiserId === userId ? (room.inviteReplies ?? []).map(reply => reply.userId) : [];
+    const memberIdentities = await resolveMemberIdentities(deps.store, [...new Set([...room.members, ...applicants, ...respondents])]);
     setRevision(c, room.revision);
     c.header('Cache-Control', 'no-store');
     return c.json(projectRoom(room, userId, { catalogue: deps.catalogue, memberIdentities, nowIso: nowIso(deps) }));
+  });
+
+  api.post('/rooms/:id/close-seats', async (c) => {
+    const roomId = c.req.param('id');
+    const userId = c.get('userId');
+    assertOrganiser(await requireMemberRoom(deps.store, roomId, userId), userId);
+    const { expectedRevision } = await parseBody(c, RoomRevisionSchema);
+    const { revision } = await updateOrThrow(deps.store, roomId, expectedRevision, draft => {
+      if (!isRoomOpen(draft.status) || draft.members.length < 2 || draft.members.length >= draft.size) {
+        throw new AppError(409, 'room_not_open', 'You need at least two travellers and an open seat to close invitations.');
+      }
+      draft.size = draft.members.length;
+      if (draft.invite) draft.invite.closed = true;
+      for (const request of draft.joinRequests ?? []) request.status = 'declined';
+      draft.events.push({ at: nowIso(deps), type: 'seats_closed', actorId: userId, summary: `Squad confirmed with ${draft.size} travellers` });
+    });
+    setRevision(c, revision);
+    return c.json({ revision });
   });
 
   api.delete('/rooms/:id', async (c) => {
@@ -164,7 +186,7 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     const roomId = c.req.param('id');
     const room = await requireMemberRoom(deps.store, roomId, userId);
     assertOrganiser(room, userId);
-    const { expectedRevision } = await parseBody(c, DeleteRoomSchema);
+    const { expectedRevision } = await parseBody(c, RoomRevisionSchema);
     const result = await deps.store.deleteRoom(roomId, expectedRevision);
     if (!result.ok) mapUpdateFailure(result);
     return c.json({ deleted: true });

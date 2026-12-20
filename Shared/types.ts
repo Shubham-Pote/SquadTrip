@@ -18,6 +18,13 @@ export const TRAVEL_MODES = ['flight', 'train', 'bus', 'cab'] as const;
 export type TravelMode = (typeof TRAVEL_MODES)[number];
 
 export const TRAVEL_STYLES = ['budget', 'balanced', 'comfort', 'experience'] as const;
+export type TravelStyle = (typeof TRAVEL_STYLES)[number];
+export const TRAVEL_STYLE_LABELS: Record<TravelStyle, string> = {
+  budget: 'Budget explorer',
+  balanced: 'Balanced traveller',
+  comfort: 'Comfort seeker',
+  experience: 'Experience first',
+};
 export const FLEXIBLE_ASPECTS = ['dates', 'destination', 'stay', 'transport', 'budget', 'activities'] as const;
 
 export type Preference = {
@@ -27,11 +34,13 @@ export type Preference = {
   budgetPaise: Paise; // > 0
   interests: string[]; // supported tags from the catalogue
   firmNeeds: string[]; // supported firm-need ids from the catalogue
-  travelStyle?: (typeof TRAVEL_STYLES)[number];
+  travelStyle?: TravelStyle;
+  sharePersona?: boolean;
   flexibleAspects?: (typeof FLEXIBLE_ASPECTS)[number][];
 };
 
 export type Invite = { hash: string; expiresAt: string; closed: boolean };
+export type InviteReply = { userId: string; response: "maybe" | "declined" };
 
 // The plan a candidate stands for. Stored with proposals/agreements so quotes and diffs can be
 // rebuilt after votes advance the room revision. Never returned whole in shared projections.
@@ -97,8 +106,9 @@ export type Agreement = {
 export type TripEvent = { at: string; type: string; actorId?: string; summary: string };
 
 export type TripVisibility = 'public' | 'private';
-export type JoinRequest = { userId: string; status: 'pending' | 'declined'; requestedAt: string };
-export type JoinRequestView = DevUserView & { requestedAt: string };
+export type JoinApplication = { message: string; travelStyle?: TravelStyle; origin?: string };
+export type JoinRequest = { userId: string; status: 'pending' | 'declined'; requestedAt: string; application?: JoinApplication };
+export type JoinRequestView = DevUserView & { requestedAt: string; application?: JoinApplication };
 
 export type Room = {
   roomId: string; // opaque, derived from organiserId + creationRequestId
@@ -108,10 +118,12 @@ export type Room = {
   endDate: string;
   size: number; // traveller slots; shrinks by one when a member leaves so a seat never reopens
   destination?: string; // organiser's optional hint, shown in the UI
+  description?: string;
   visibility?: TripVisibility; // older stored rooms default to private
   members: string[]; // active member IDs, organiser first
   answers: Record<string, Preference>; // private, never sent whole
   invite?: Invite;
+  inviteReplies?: InviteReply[];
   joinRequests?: JoinRequest[];
   revision: number; // starts at 1
   status: RoomStatus;
@@ -226,7 +238,7 @@ export type PreviewResponse = {
   note?: string;
 };
 
-export type MemberView = { userId: string; name: string; avatarId?: ProfileAvatar; isOrganiser: boolean; replied: boolean };
+export type MemberView = { userId: string; name: string; avatarId?: ProfileAvatar; isOrganiser: boolean; replied: boolean; persona?: string };
 
 export type ProposalView = {
   proposalId: string;
@@ -252,6 +264,8 @@ export type AgreementSharedView = {
 };
 
 export type RoomView = {
+  description?: string;
+  inviteReplies?: (InviteReply & { name: string })[];
   visibility: TripVisibility;
   roomId: string;
   name: string;
@@ -281,6 +295,10 @@ export type RoomView = {
 };
 
 export type RoomSummary = {
+  latestEvent?: Pick<TripEvent, 'at' | 'summary'>;
+  hasReplied: boolean;
+  hasVoted: boolean;
+  pendingApplications: number;
   visibility: TripVisibility;
   roomId: string;
   name: string;
@@ -299,6 +317,7 @@ export type RoomSummary = {
 
 export type PublicTrip = Pick<RoomSummary, 'roomId' | 'name' | 'startDate' | 'endDate' | 'destination' | 'size' | 'memberCount'>;
 export type PublicTripOverview = PublicTrip & {
+  description?: string;
   organiser: DevUserView;
   status: RoomStatus;
   replyCount: number;
@@ -323,6 +342,8 @@ export type SignInResponse = { token: string; user: DevUserView; expiresAt: stri
 export type CreateRoomResponse = { roomId: string; revision: number };
 export type InviteResponse = { secret: string; expiresAt: string };
 export type InvitePreviewResponse = { name: string };
-export type InviteDetails = Omit<PublicTrip, 'roomId'> & { host: string; alreadyMember: boolean };
+export type InviteDetails = Omit<PublicTrip, 'roomId'> & {
+  host: string; alreadyMember: boolean; description?: string; response?: InviteReply["response"];
+};
 export type JoinResponse = { roomId: string; revision: number; joined: boolean };
 export type ApiErrorBody = { error: string; message: string; issues?: string[] };

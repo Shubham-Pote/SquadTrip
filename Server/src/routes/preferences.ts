@@ -83,7 +83,9 @@ export function registerPreferenceRoutes(api: Hono<AppEnv>, deps: AppDeps): void
       const flexibleAspects = body.flexibleAspects ?? previous?.flexibleAspects;
       if (travelStyle) preference.travelStyle = travelStyle;
       if (flexibleAspects) preference.flexibleAspects = [...flexibleAspects].sort();
-      const changed = !previous || JSON.stringify(previous) !== JSON.stringify(preference);
+      const { sharePersona, ...previousAnswers } = previous ?? {};
+      const changed = !previous || JSON.stringify(previousAnswers) !== JSON.stringify(preference);
+      if (body.sharePersona ?? sharePersona) preference.sharePersona = true;
       draft.answers[userId] = preference;
 
       const hadActivePlan = Boolean(draft.proposal) || Boolean(draft.agreement);

@@ -1,35 +1,62 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { TRAVELLER_PORTRAITS, type RoomSummary, type UserProfile } from "../../Shared/types";
 import { ArrowLeft, Calendar, Check, Lock, Luggage, Pencil } from "./components/TripIcons";
+import { TerrainIcon } from "./components/TravelKit";
+import { REGIONS, regionForDestination, type TerrainId } from "./regions";
 import { api, dates } from "./home";
 import { Portrait, portraitId } from "./Portrait";
 import "./profile.css";
 
 // Row order in city-stamps.png. India is the reward for visiting all five.
 const cities = ["Mussoorie", "Rishikesh", "Jaipur", "Manali", "Goa"];
+const chapters: TerrainId[] = ["snow", "dune", "backwater", "cloud"];
+
+function mrzFor(name: string, trips: number) {
+  const surname = name.toUpperCase().replace(/[^A-Z ]/g, "").trim().replace(/\s+/g, "<").padEnd(20, "<").slice(0, 20);
+  return `P<STU${surname}<<SQUADTRIP<<${String(trips).padStart(2, "0")}`;
+}
 
 function StampBook({ trips = [], error }: { trips: UserProfile["completedTrips"]; error: string }) {
   const visited = new Set(trips.map(trip => trip.destinationId));
   const count = cities.filter(city => visited.has(city.toLowerCase())).length;
-  return <section className="stamp-book" aria-labelledby="stamp-title">
-    <div className="stamp-heading">
-      <h2 id="stamp-title">City stamps</h2>
-      <span>{count} / {cities.length} collected</span>
+  const earned = (city: string) => visited.has(city.toLowerCase());
+  return <section className="stamp-book passport-pages" aria-labelledby="stamp-title">
+    <div className="passport-head">
+      <div><span className="passport-country">SquadTrip · Republic of Elsewhere</span><h2 id="stamp-title">Traveller’s passport</h2></div>
+      <span className="passport-count" aria-label={`${count} of ${cities.length} city stamps collected`}>{count} / {cities.length} stamps</span>
     </div>
     {error ? <p role="alert">{error}</p> :
-      <p>Earn a stamp when a confirmed trip ends. Collect all five for the India stamp.</p>}
-    <ul>{[...cities, "India"].map((city, index) => {
-      const earned = city === "India" ? count === cities.length : visited.has(city.toLowerCase());
-      return <li key={city} className={earned ? "earned" : ""}>
-        <span className="postage" aria-hidden="true" style={{
-          backgroundPosition: `${index % 2 * 100}% ${Math.floor(index / 2) * 50}%`,
-        }}/>
-        <span className="stamp-label">
-          <span aria-label={earned ? "Collected" : "Locked"} role="img">{earned ? <Check size={15}/> : <Lock size={14}/>}</span>
-          {city}
-        </span>
-      </li>;
-    })}</ul>
+      <p className="passport-intro">Earn a stamp when a confirmed trip ends. Four terrains, one passport — collect all five cities for the India visa.</p>}
+    <div className="passport-chapter-grid">
+      {chapters.map(id => {
+        const meta = REGIONS[id];
+        const chapterCities = cities.filter(city => regionForDestination(city).id === id);
+        const earnedCount = chapterCities.filter(earned).length;
+        return <div className="passport-chapter" data-region={id} key={id}>
+          <div className="chapter-head"><TerrainIcon id={id} size={19}/><span>{meta.chapter}</span><small>{earnedCount}/{chapterCities.length}</small></div>
+          {chapterCities.length ? <ul>{chapterCities.map(city => {
+            const index = cities.indexOf(city);
+            const has = earned(city);
+            return <li key={city} className={has ? "earned" : ""}>
+              <span className="postage" aria-hidden="true" style={{ backgroundPosition: `${index % 2 * 100}% ${Math.floor(index / 2) * 50}%` }}/>
+              <span className="stamp-label">
+                <span aria-label={has ? "Collected" : "Locked"} role="img">{has ? <Check size={15}/> : <Lock size={14}/>}</span>
+                {city}
+              </span>
+            </li>;
+          })}</ul> : <p className="chapter-empty">An unopened chapter — Shillong, Sikkim and the cloud hills are waiting.</p>}
+        </div>;
+      })}
+    </div>
+    <div className={`passport-visa ${count === cities.length ? "earned" : ""}`} data-region="open">
+      <div className="visa-copy">
+        <span className="visa-kicker">Special visa · collect all five city stamps</span>
+        <strong>Republic of India</strong>
+        <p>{count === cities.length ? "Issued — your India stamp is in the passport." : `${cities.length - count} city ${cities.length - count === 1 ? "stamp" : "stamps"} to go.`}</p>
+      </div>
+      <span className="postage visa-art" aria-hidden="true" style={{ backgroundPosition: "100% 100%" }}/>
+      <span className="visa-state">{count === cities.length ? <><Check size={15}/> Issued</> : <><Lock size={14}/> Locked</>}</span>
+    </div>
   </section>;
 }
 
@@ -108,14 +135,15 @@ export function Profile({ onExit, onUser }: { onExit: () => void; onUser: (user:
     setError("");
   }
 
-  return <main className="setup account">
+  return <main className="setup account passport-page" data-region="open">
     <header>
       <button className="back" disabled={busy} onClick={() => onExit()}><ArrowLeft size={18}/> Back</button>
-      <h1>My profile</h1>
+      <div className="setup-title"><span className="eyebrow">Passport office</span><h1>My profile</h1></div>
     </header>
     {!user || !shown ? <p role="status">{error || "Loading profile…"}</p> :
       <div className="account-body">
         <section className={draft ? "account-info" : "account-info profile-card"}>
+          {!draft && <span className="passport-doc-type" aria-hidden="true">Traveller passport · Type P</span>}
           <div className="identity-preview">
             <Portrait {...shown}/>
             <div className="profile-name"><h2 title={shown.name}>{shown.name.trim() || "Traveller"}</h2>
@@ -151,7 +179,13 @@ export function Profile({ onExit, onUser }: { onExit: () => void; onUser: (user:
             </fieldset>
           </form> : <>
             {user.bio && <p className="bio" title={user.bio}>{user.bio}</p>}
+            <div className="passport-meta" aria-hidden="true">
+              <span><small>Surname / given name</small><strong>{shown.name.trim() || "Traveller"}</strong></span>
+              <span><small>Trips completed</small><strong>{String(user.completedTrips?.length ?? 0).padStart(2, "0")}</strong></span>
+              <span><small>Status</small><strong>{user.completedTrips?.length ? "Chapter explorer" : "New traveller"}</strong></span>
+            </div>
             <CurrentTrips trips={trips}/>
+            <div className="passport-mrz" aria-hidden="true">{mrzFor(shown.name ?? "", user.completedTrips?.length ?? 0)}</div>
           </>}
           {error && <p role="alert">{error}</p>}
         </section>

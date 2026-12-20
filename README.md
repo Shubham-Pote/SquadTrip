@@ -8,24 +8,24 @@ All prices, schedules, routes and disruptions are **fictional seeded samples**. 
 
 ## Quick start
 
-Requirements: [Bun](https://bun.sh) 1.4+ (tested on Bun 1.4.5 / Windows). Node 24 also works for the client Vite build.
+Requirements: [Bun](https://bun.sh) 1.4+ (tested on Bun 1.4.5 / Windows).
 
 ```bash
 bun install
-bun run dev        # API on port 3001, Client on 5173, Frontend on 5174
+bun run dev        # API on port 3001, Frontend on 5174
 ```
 
-Open http://localhost:5173 for the Client or http://localhost:5174 for the Frontend. Choose one of six dev accounts (Rahul, Sneha, Rohan, Aditi, Karan, Meera). Two tabs or two browsers = two accounts, because the token lives in per-tab `sessionStorage`.
+Open http://localhost:5174. Choose one of six dev accounts (Rahul, Sneha, Rohan, Aditi, Karan, Meera). Two tabs or two browsers = two accounts, because the token lives in per-tab `sessionStorage`.
+
+The frontend proxies `/api/*` to the API on the same `PORT` (default 3001). Override it once for both processes with `PORT=3002 bun run dev` (bash) or `$env:PORT=3002; bun run dev` (PowerShell).
 
 Other scripts:
 
 ```bash
-bun test                # 62 domain, API, privacy, log and concurrency tests
-bun run typecheck       # tsc for Server and Client
-bun run build:client    # Vite production build to Client/dist
-node scripts/check-contrast.mjs  # WCAG AA check over the Editorial Trail token pairs
+bun test                # 81 domain, API, privacy, log and concurrency tests
+bun run typecheck       # tsc for Server and Frontend
+bun run build:frontend  # production bundle to Frontend/dist
 bun run dev:server      # API only
-bun run dev:client      # client only
 bun run dev:frontend    # frontend only
 ```
 
@@ -33,25 +33,25 @@ The API persists to `Server/.data/db.json` (gitignored). Delete that file to res
 
 ## How the journey works
 
-1. **Sign in** — `GET /api/dev/users` then `POST /api/dev/sign-in`. Tokens are HS256 JWTs with API Gateway-shaped claims (`sub`, `name`, `scope: squadtrip/api`, `token_use: access`, `exp`, `iat`) signed with a local dev secret (`SQUADTRIP_DEV_JWT_SECRET`). `userId` always comes from the verified token, never the body.
-2. **Create a room** — `CreateRoom.tsx` keeps one `creationRequestId` per form for retries. The server derives an opaque `roomId` from organiser + request ID and creates only if absent; repeat same-owner same-input requests return the existing room, conflicting reuse returns `409 creation_conflict`. Double-tap Create yields one room.
+1. **Sign in or create an account** — `POST /api/auth/register` creates a local account (`name`, unique `username`, password hashed with scrypt + salt, never returned) and signs the traveller in. `POST /api/auth/sign-in` checks the username and password. Six demo accounts remain available via `GET /api/dev/users` then `POST /api/dev/sign-in` on the same sign-in screen. Tokens are HS256 JWTs with API Gateway-shaped claims (`sub`, `name`, `scope: squadtrip/api`, `token_use: access`, `exp`, `iat`) signed with a local dev secret (`SQUADTRIP_DEV_JWT_SECRET`). `userId` always comes from the verified token, never the body.
+2. **Create a room** — `CreateTrip.tsx` keeps one `creationRequestId` per form for retries. The server derives an opaque `roomId` from organiser + request ID and creates only if absent; repeat same-owner same-input requests return the existing room, conflicting reuse returns `409 creation_conflict`. Double-tap Create yields one room.
 3. **Invite friends** — Organiser only. Server stores only `SHA-256(invite:secret)` plus expiry (24 h) and never returns/logs the secret again. Links are `/join/:roomId#invite=<secret>`; the browser reads the fragment and strips it from the address bar immediately. Replacing the link revokes the old one. The active link is kept in memory only; after a reload the organiser sees **Replace invitation** with a warning.
 4. **Join** — Invite preview verifies hash, expiry, closure and capacity and returns only the room name. Join is idempotent for existing members, retries on a revision conflict, and fills the last seat atomically: two accounts racing for the last seat produce exactly one member and one `409 room_full`. The invite closes when full.
-5. **Save private preferences** — `Preferences.tsx` loads only the caller's saved answer via `GET /rooms/:id/me`, parses the budget from a validated rupee decimal string into integer paise, and sends `expectedRevision`. Saving bumps revision and advances status `collecting -> ready`. Shared `GET /rooms/:id` never contains answers, invite hashes or costs. At 5 of 6 replies the room shows **Waiting for one friend**; at 6 of 6 Compare trips unlocks.
-6. **Compare feasible trips** — `POST /rooms/:id/preview` (`kind: compare`) is a pure read. The planner checks every active member's answer, dates, firm needs, return buffers, stay capacity, shared split with deterministic remainder and individual budgets. It returns the best fit plus a cheaper alternative (one card when identical), each with the caller's own estimate only. `ComparePlans.tsx` shows cards, fictional-rate labelling, a Details drawer over catalogue metadata, and the What-if simulator.
+5. **Save private preferences** — `TripPreferences.tsx` loads only the caller's saved answer via `GET /rooms/:id/me`, parses the budget from a validated rupee decimal string into integer paise, and sends `expectedRevision`. Saving bumps revision and advances status `collecting -> ready`. Shared `GET /rooms/:id` never contains answers, invite hashes or costs. At 5 of 6 replies the room shows **Waiting for one friend**; at 6 of 6 Compare trips unlocks.
+6. **Compare feasible trips** — `POST /rooms/:id/preview` (`kind: compare`) is a pure read. The planner checks every active member's answer, dates, firm needs, return buffers, stay capacity, shared split with deterministic remainder and individual budgets. It returns the best fit plus a cheaper alternative (one card when identical), each with the caller's own estimate only. `TripPlans.tsx` shows the candidate cards, fictional-rate labelling, details over catalogue metadata, and the What-if simulator.
 7. **Vote and agree** — Organiser proposes a `candidateId`; the server recalculates it from current state, saves a fresh `proposalId`, clears old votes and sets `voting`. Votes bind to `proposalId` + `expectedRevision`; one decision per member (repeating the same decision is an idempotent no-op). `changes_requested` blocks acceptance. All active members approving creates an immutable agreement snapshot in the same conditional write. A new proposal archives the previous agreement to history.
-8. **Repair a budget change** — Changing a saved answer while voting or after agreement saves the answer, clears active votes, archives the agreement and marks `review` in one conditional write. `PlanChanges.tsx` shows the old agreement as historical, the repaired option beside it, highlighted changes, retained activities and the caller-only shortfall. Previews never write. The organiser proposes the repaired candidate for a fresh vote.
-9. **Handle a cancellation** — Leaving removes the member and their answers, invalidates active votes, archives the current agreement to history, marks `review`, shrinks `size` by one so the seat never reopens, and closes the invite. Remaining members' approvals suffice (5 of 5). `LeaveTripDialog` previews the impact on the group (such as the smaller stay) before confirming. No fit leaves the room in **Needs review** with the old agreement in history.
-10. **Show the final itinerary** — `Itinerary.tsx` loads shared and personal views together and refetches when their revisions differ. Shared schedule, meeting point, activities and approvals are identical for every member; **My journey** shows only the caller's travel legs, return deadline and cost. A safe summary copies/shares only shared fields. Signing out clears the token, cached user and held invite secret, then reloads a clean sign-in page.
+8. **Repair a budget change** — Changing a saved answer while voting or after agreement saves the answer, clears active votes, archives the agreement and marks `review` in one conditional write. `TripPlans.tsx` shows the old agreement as historical, the repaired option beside it, highlighted changes, retained activities and the caller-only shortfall. Previews never write. The organiser proposes the repaired candidate for a fresh vote.
+9. **Handle a cancellation** — Leaving removes the member and their answers, invalidates active votes, archives the current agreement to history, marks `review`, shrinks `size` by one so the seat never reopens, and closes the invite. Remaining members' approvals suffice (5 of 5). `TripRoom.tsx` confirms before leaving, then refreshes the room. No fit leaves the room in **Needs review** with the old agreement in history.
+10. **Show the final itinerary** — `TripPlans.tsx` (`TripItinerary`) loads shared and personal views together and refetches when their revisions differ. Shared schedule, meeting point, activities and approvals are identical for every member; **My journey** shows only the caller's travel legs, return deadline and cost. Signing out clears the stored token and reloads a clean sign-in page.
 11. **Local release pass** — Automated tests cover access, dates, costs, missing data, repeated votes, stale revisions and store-level conditional writes; logs carry only `requestId`, `operation`, `outcome`, `durationMs` and `revision`; this README covers setup, API, sample data, credits and AI disclosures.
 
 Board extras implemented: different-dates repair (`kind: dates` preview plus date changes through `PUT /rooms/:id/me`), weather disruption preview (`kind: weather`, deterministic exclusion of the affected destination), What-if simulator (`kind: what-if` with budget/date/weather overrides), destination details in candidate cards, safe summary, trip history page with old agreements, dashboard with My trips + join-by-link, Manage members dialog for organiser removals, and profile name editing (`PATCH /profile`).
 
-## UI and design (Editorial Trail)
+Product extras: local account creation and username/password sign-in alongside the demo travellers; travel personas derived from the saved travel style (shown on the preferences summary and next to squad members once they have replied, without exposing private answers); a required application form when asking to join a public trip (short message, optional travel style and departure city) that the organiser reviews before accepting or declining; a "Before you go" packing checklist on the itinerary generated from the agreed activities, season and travel modes; trip countdown and friendly status labels.
 
-The client follows the **Editorial Trail** direction: warm paper canvas, forest ink, terracotta accents, self-hosted Fraunces for display headings and Plus Jakarta Sans for UI, and `lucide-react` icons. Every colour, font, space, radius, shadow and motion value lives in `Client/src/styles/tokens.css`; `base.css`, `components.css` and `pages.css` reference only those tokens. Shared primitives (`Button`, `Card`, `StatusBadge`, `ToneBadge`, `Note`, `Avatar`, `ProgressBar`, `Field`, `Dialog`, `EmptyState`, `Skeleton`) and layout pieces (`Shell`, `PageHeader`, `JourneyRail`) keep every page consistent. Private estimates and budgets use locked private-panel treatments, history uses dashed muted surfaces, and repairs use warm ember tones.
+## UI and design
 
-Run `node scripts/check-contrast.mjs` to verify the WCAG AA contrast pairs used by the tokens. The destination cover bands are CSS gradients with inline SVG contour motifs (`DestinationCover.tsx`); no photos or remote image assets are used. The room workspace follows the flow at every status: invite and reply, compare, vote and agree, review and repair, itinerary.
+The single frontend lives in `Frontend/` and runs on Bun (`Frontend/src/index.ts`). It serves `index.html` on port 5174 and proxies `/api/*` to the API server (`PORT`, default 3001). It uses React 19, TypeScript, Tailwind CSS 4 (`bun-plugin-tailwind`), Radix UI primitives, Motion, React Day Picker, Number Flow, self-hosted Fontsource fonts (Baloo 2, DM Sans, Barlow Condensed) and `lucide-react` icons. Pages cover sign-in, the lobby with My Trips, Create Trip, Join Trip, Find Trips, Profile and the Trip Room tabs (overview, squad, preferences, plans, itinerary), with illustrated artwork bundled from `Frontend/src`.
 
 ## Architecture
 
@@ -66,12 +66,13 @@ Server/src/  app.ts (Hono app factory + logging/error/CORS middleware)
              lib/projection.ts (shared vs private views, candidate projection, repair diff)
              domain/room.ts (status, archive, member departure mutation)
              routes/ (me, rooms, invites, preferences, preview, proposals, votes, leave, dev)
-             test/ (10 files, 62 tests)
-Client/src/  React + Vite + TypeScript + react-router + Zod forms
-             pages/ (SignIn, Dashboard, CreateRoom, JoinRoom, Room, Preferences, ComparePlans,
-                     VotePanel, PlanChanges, Itinerary, History, Settings)
-             components/ (InvitePanel, ManageMembersDialog, CandidateCard, WhatIfSimulator, Shell, ui)
-             lib/ (api, session, roomData, format), context/AuthContext.tsx
+Server/test/ auth, rooms, invites, preferences, preview, proposals/votes, repair, concurrency,
+             money, itinerary/logs, public trips, helpers
+Frontend/    Bun dev server + React 19 + TypeScript + Tailwind CSS 4 + Radix primitives
+             src/index.ts (serves the app on 5174 and proxies /api/* to the API)
+             src/App.tsx (sign-in, lobby, client routing), CreateTrip, JoinTrip, FindTrips,
+                     Profile, TripRoom, TripPreferences, TripPlans, home.ts (API helper)
+             src/home.test.ts, per-page CSS and bundled illustrated artwork
 ```
 
 Rules kept from the plan:
@@ -178,21 +179,21 @@ Error bodies are `{ "error": "<code>", "message": "...", "issues"?: [...] }` plu
 - Cancellation: Rohan leaves 6 → 5. Old plan repriced for five would be ₹13,800 ÷ 5 = **₹2,760**, Sneha **₹6,960** (₹460 over). Repaired plan uses the five-person Deodar Cottage stay **₹11,500 ÷ 5 = ₹2,300**, bringing Sneha back to **₹6,500**. Five fresh approvals confirm it.
 - No-fit path: removing the five-person stays from the catalogue turns a cancellation into **Needs review** with no solution reasons that name no one, old agreement kept in history.
 
-You can also demo through the UI: `bun run dev`, create a room as Rahul, invite via the link, join in another tab as Sneha, save preferences in `Preferences` (or call the API for the rest with `Data/sample.ts` values), then follow Compare → Vote → Itinerary → preferences budget change → PlanChanges → propose → approve all → Rohan leaves → PlanChanges → propose → approve all five → Itinerary/History.
+You can also demo through the UI: `bun run dev`, create a room as Rahul, invite via the link, join in another tab as Sneha, save preferences in My Preferences (or call the API for the rest with `Data/sample.ts` values), then follow Explore Plans → propose → vote → Itinerary → preferences budget change → revised plans → propose → approve all → Rohan leaves → revised plans → propose → approve all five → Itinerary.
 
 ## Privacy, security and logs
 
 - `userId` comes only from verified token claims. Body fields like `userId`/`organiserId` are ignored/stripped by boundary parsing.
 - Shared `GET /rooms/:id` excludes `answers`, invite hash, `perPersonPaise`, `personal`, `plan` and other members' votes/comments. It includes the member roster names and shared events/log, which both serve the room and manage-members UI.
 - `GET /rooms/:id/me` returns only the caller's preference, their own current/previous/proposal estimates and their own vote summary; `Cache-Control: no-store` on every API response.
-- Invite secrets are high-entropy random, sent in request bodies only, stored as hash + expiry, held in URL fragment then stripped to sessionStorage only while a signed-out visitor signs in, and cleared on redemption/expiry/sign-out.
+- Invite secrets are high-entropy random, sent in request bodies only, stored as hash + expiry, and kept in the URL fragment rather than the query string.
 - Logs are structured JSON lines with `requestId`, `operation`, `outcome`, `durationMs` and optional `revision` only. No tokens, invite secrets, bodies, room names, person names, budgets or costs. A test serialises the captures from a full flow and asserts none of those appear. `X-Request-Id` response header matches the log entry.
 - Every read checks token expiry (verifying JWT `exp` on each request) and membership. Removed/leaver accounts get `404` on room, personal, preview and vote routes.
-- Client sessions live in per-tab `sessionStorage`; sign-out clears all `squadtrip.*` keys and replaces the page state. Client room/personal loaders refetch when revisions differ.
+- Frontend sessions live in per-tab `sessionStorage`; sign-out clears the stored token and reloads the sign-in page. Trip Room loaders refetch when shared and personal revisions differ.
 
 ## Tests
 
-`bun test` currently runs **62 tests / ~2000 assertions across 10 files**:
+`bun test` currently runs **81 tests / 2380 assertions across 13 files**:
 
 | File | Covers |
 |---|---|
@@ -206,12 +207,15 @@ You can also demo through the UI: `bun run dev`, create a room as Rahul, invite 
 | `proposals-votes.test.ts` | organiser-only propose, server recalculation, vote binding, idempotent repeat, changes request blocks, all-approve snapshot, immutable agreement, new proposal clears votes + archives history, stale proposal 409 |
 | `repair.test.ts` | full budget repair flow with exact sample diffs/shortfalls, no-saver refusal, full cancellation flow with ₹460→₹6,500 repricing, no-fit needs review, dates preview, weather preview, manage members/leave restrictions |
 | `itinerary-logs.test.ts` | two-account shared/personal views, no cross-budget leakage, token expiry on read, log field whitelist and sanitisation, request-id header match |
+| `accounts.test.ts` | register/sign-in, unique and reserved usernames, wrong credentials, hashed passwords and JSON-file persistence, travel personas in shared views |
+| `public-trips.test.ts` | public trip listing and details, safe public projection, join applications (required message, organiser-only visibility, decline, capacity race) |
+| `Frontend/src/home.test.ts` | local date formatting and invitation link parsing |
 
 ## Credits and AI disclosures
 
 - Source spec: **SquadTrip — Winter Hacks Team Playbook** (11 steps), architecture board and handoff plan. The [SquadTrip Detailed Project Guide](Docs/SquadTrip_Detailed_Project_Guide.pdf) is tracked in the repository. Other working documents are kept locally under `Docs/`.
-- Stack: React 18, Vite 6, React Router 6, Zod, Hono 4, `@hono/aws-lambda`, Bun 1.4 runtime/test runner, TypeScript 5.9, Lora Variable and DM Sans Variable (self-hosted via Fontsource), GSAP, React Day Picker, Number Flow and `lucide-react` icons.
-- UI direction: **Editorial Trail** (warm travel journal + boarding-pass precision), implemented from `squadtrip-ui-ux-design-plan.md`; tokens live in `Client/src/styles/tokens.css` and contrast pairs are checked by `scripts/check-contrast.mjs`.
+- Stack: React 19, Tailwind CSS 4, Radix UI, Motion, React Day Picker, Number Flow, Zod, Hono 4, `@hono/aws-lambda`, Bun 1.4 runtime/test runner, TypeScript, Fontsource fonts (Baloo 2, DM Sans, Barlow Condensed) and `lucide-react` icons.
+- UI direction: illustrated travel journal in `Frontend/` with bundled artwork; the earlier `Client/` (Editorial Trail / Vite) was removed when `Frontend/` became the only frontend.
 - **AI disclosure:** the code, tests, seeded catalogue numbers and this README were generated by an AI coding agent (OpenCode with DeepSeek V4.1 Flash Fast) in a single build session from the playbook and plan, with automated tests and live browser verification in Brave. No human wrote or reviewed the implementation line by line in this session. All prices/data are fictional and need human review before any public demo or deploy. Do not present the AI-generated code as hand-written.
 - No paid APIs, external datasets, maps, Bedrock, live fares, payments or booking integrations are used.
 
@@ -224,3 +228,4 @@ You can also demo through the UI: `bun run dev`, create a room as Rahul, invite 
 - No ownership transfer; organiser cannot leave while a vote/agreement/review is active and cannot remove themselves. A room left without members would have no organiser.
 - Weather disruption is deterministic destination exclusion; the `outdoor` activity flag is present for future partial weakening but not used in v1.
 - `Proposal.plan` / `Agreement.plan` are additive internal fields beyond the handoff's locked shapes, needed for deterministic estimates/diffs; projections exclude them.
+- Local accounts live in the same JSON-file store as rooms (`accounts` map with scrypt `salt:hash` passwords). There is no email verification, password reset or session revocation yet; Cognito replaces these at deploy.

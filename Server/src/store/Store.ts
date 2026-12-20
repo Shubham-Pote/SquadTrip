@@ -1,4 +1,5 @@
 import type { Room, UserProfile } from '../../../Shared/types';
+import type { Account } from '../auth/accounts';
 
 export type UpdateResult<T> =
   | { ok: true; revision: number; value: T }
@@ -19,6 +20,8 @@ export interface Store {
   listRooms(): Promise<Room[]>;
   getProfile(userId: string): Promise<UserProfile | null>;
   updateProfile(userId: string, defaultName: string, mutate: (profile: UserProfile) => void): Promise<UserProfile>;
+  getAccount(username: string): Promise<Account | null>;
+  createAccount(account: Account): Promise<boolean>; // false when the username is already taken
 }
 
 export type StoreClock = () => Date;

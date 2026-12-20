@@ -10,6 +10,7 @@ export function acceptsPublicRequests(room: Room): boolean {
 
 export function addRoomMember(room: Room, userId: string, name: string, at: string): void {
   room.members.push(userId);
+  if (room.inviteReplies) room.inviteReplies = room.inviteReplies.filter(reply => reply.userId !== userId);
   if (room.joinRequests) room.joinRequests = room.joinRequests.filter(request => request.userId !== userId);
   if (room.members.length >= room.size && room.invite) room.invite.closed = true;
   room.status = statusFromReplies(room);

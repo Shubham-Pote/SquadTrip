@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Room, UserProfile } from '../../../Shared/types';
+import type { Account } from '../auth/accounts';
 import type { Store, StoreClock, UpdateResult } from './Store';
 
-type Dump = { rooms: Record<string, Room>; profiles: Record<string, UserProfile>; deletedRoomIds?: string[] };
+type Dump = { rooms: Record<string, Room>; profiles: Record<string, UserProfile>; accounts?: Record<string, Account>; deletedRoomIds?: string[] };
 
 /**
  * Local JSON-file store with the same atomic revision check as MemoryStore/DynamoDB.
@@ -22,7 +23,7 @@ export class JsonFileStore implements Store {
   private readDb(): Dump {
     if (!existsSync(this.filePath)) return { rooms: {}, profiles: {} };
     const parsed = JSON.parse(readFileSync(this.filePath, 'utf8')) as Partial<Dump>;
-    return { rooms: parsed.rooms ?? {}, profiles: parsed.profiles ?? {}, deletedRoomIds: parsed.deletedRoomIds };
+    return { rooms: parsed.rooms ?? {}, profiles: parsed.profiles ?? {}, accounts: parsed.accounts, deletedRoomIds: parsed.deletedRoomIds };
   }
 
   private writeDb(db: Dump): void {
@@ -103,6 +104,22 @@ export class JsonFileStore implements Store {
       db.profiles[userId] = profile;
       this.writeDb(db);
       return structuredClone(profile);
+    });
+  }
+
+  async getAccount(username: string): Promise<Account | null> {
+    const account = this.readDb().accounts?.[username];
+    return account ? structuredClone(account) : null;
+  }
+
+  async createAccount(account: Account): Promise<boolean> {
+    return this.runExclusive(() => {
+      const db = this.readDb();
+      const accounts = (db.accounts ??= {});
+      if (accounts[account.username]) return false;
+      accounts[account.username] = structuredClone(account);
+      this.writeDb(db);
+      return true;
     });
   }
 }

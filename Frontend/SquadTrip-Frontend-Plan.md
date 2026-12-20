@@ -158,4 +158,4 @@ For each page, agree on its purpose and data needs, research relevant references
 - Label sample prices and simulated weather clearly. Keep bookings and live fares outside the initial scope.
 - Check server support before adding live collaboration, AI extraction, maps or automatic alerts.
 - Handle stale room revisions and unavailable plans with a clear refresh and review path.
-- The root Bun workspace and development scripts currently reference `Client/`. Account for this when integrating `Frontend/`.
+- Integration with the root Bun workspace and development scripts is complete: `Frontend/` is the only frontend and the old `Client/` was removed.

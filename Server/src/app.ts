@@ -5,6 +5,7 @@ import type { AppDeps, AppEnv } from './context';
 import { requireAuth, resolveDeps } from './context';
 import { AppError } from './lib/errors';
 import type { LogEntry } from './lib/logging';
+import { registerAccountRoutes } from './routes/accounts';
 import { registerDevRoutes } from './routes/dev';
 import { registerInviteRoutes } from './routes/invites';
 import { registerLeaveRoutes } from './routes/leave';
@@ -25,6 +26,10 @@ function deriveOperation(method: string, path: string): string {
     if (rest[1] === 'users' && m === 'GET' && rest.length === 2) return 'devUsers';
     if (rest[1] === 'sign-in' && m === 'POST' && rest.length === 2) return 'devSignIn';
   }
+  if (rest[0] === 'auth' && rest.length === 2 && m === 'POST') {
+    if (rest[1] === 'register') return 'registerAccount';
+    if (rest[1] === 'sign-in') return 'signInAccount';
+  }
   if (rest.length === 1 && rest[0] === 'me' && m === 'GET') return 'getMe';
   if (rest.length === 1 && rest[0] === 'destinations' && m === 'GET') return 'listDestinations';
   if (rest.length === 1 && rest[0] === 'profile' && m === 'PATCH') return 'patchProfile';
@@ -41,7 +46,9 @@ function deriveOperation(method: string, path: string): string {
       if (m === 'PUT') return 'saveRoomMe';
     }
     if (rest.length === 3 && rest[2] === 'invites' && m === 'POST') return 'createInvite';
+    if (rest.length === 3 && rest[2] === 'close-seats' && m === 'POST') return 'closeSeats';
     if (rest.length === 3 && rest[2] === 'invite-preview' && m === 'POST') return 'invitePreview';
+    if (rest.length === 3 && rest[2] === 'rsvp' && m === 'POST') return 'inviteReply';
     if (rest.length === 3 && rest[2] === 'join' && m === 'POST') return 'joinRoom';
     if (rest.length === 3 && rest[2] === 'join-requests' && m === 'POST') return 'requestToJoin';
     if (rest.length === 4 && rest[2] === 'join-requests' && m === 'POST') return 'decideJoinRequest';
@@ -122,6 +129,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
   );
 
   registerDevRoutes(app, deps);
+  registerAccountRoutes(app, deps);
 
   const api = new Hono<AppEnv>();
   api.use('*', requireAuth(deps));

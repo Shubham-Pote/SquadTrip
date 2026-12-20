@@ -36,6 +36,9 @@ export function registerProposalRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     if (!allReplied(room)) {
       throw new AppError(409, 'replies_incomplete', 'Waiting for everyone to reply before a trip can be proposed.');
     }
+    if (room.status === 'ready' && room.members.length < room.size) {
+      throw new AppError(409, 'open_seats', 'Confirm your squad or fill the remaining seats before proposing a plan.');
+    }
 
     // Recalculate the chosen candidate on the server; never trust client-sent terms.
     const candidate = findCandidateById(body.candidateId, {

@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import { InvitePreviewSchema, InviteSecretSchema } from '../../../Shared/schemas';
+import { InvitePreviewSchema, InviteReplySchema, InviteSecretSchema } from '../../../Shared/schemas';
 import type { InviteDetails } from '../../../Shared/types';
 import type { Room } from '../../../Shared/types';
 import type { AppDeps, AppEnv } from '../context';
@@ -72,8 +72,28 @@ export function registerInviteRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     const { name, destination, startDate, endDate, size } = room;
     return c.json({
       name, destination, startDate, endDate, size, alreadyMember,
+      description: room.description,
+      response: room.inviteReplies?.find(reply => reply.userId === userId)?.response,
       host: await resolveName(deps.store, room.organiserId), memberCount: room.members.length,
     } satisfies InviteDetails);
+  });
+
+  api.post('/rooms/:id/rsvp', async (c) => {
+    const roomId = c.req.param('id');
+    const userId = c.get('userId');
+    const { secret, response } = await parseBody(c, InviteReplySchema);
+    const { revision } = await updateRoomWithRetry(deps.store, roomId, room => {
+      checkInvite(room, secret, deps.now().getTime());
+      if (room.members.includes(userId)) throw new AppError(409, 'already_joined', 'You are already in this squad.');
+      return draft => {
+        const replies = (draft.inviteReplies ??= []);
+        const prior = replies.find(reply => reply.userId === userId);
+        if (prior) prior.response = response;
+        else replies.push({ userId, response });
+      };
+    });
+    setRevision(c, revision);
+    return c.json({ response, revision });
   });
 
   api.post('/rooms/:id/join', async (c) => {

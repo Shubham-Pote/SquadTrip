@@ -1,10 +1,12 @@
 import type { Room, UserProfile } from '../../../Shared/types';
+import type { Account } from '../auth/accounts';
 import type { Store, StoreClock, UpdateResult } from './Store';
 
 export class MemoryStore implements Store {
   private rooms = new Map<string, Room>();
   private deletedRoomIds = new Set<string>();
   private profiles = new Map<string, UserProfile>();
+  private accounts = new Map<string, Account>();
 
   constructor(private readonly now: StoreClock = () => new Date()) {}
 
@@ -57,5 +59,16 @@ export class MemoryStore implements Store {
     mutate(profile);
     this.profiles.set(userId, profile);
     return structuredClone(profile);
+  }
+
+  async getAccount(username: string): Promise<Account | null> {
+    const account = this.accounts.get(username);
+    return account ? structuredClone(account) : null;
+  }
+
+  async createAccount(account: Account): Promise<boolean> {
+    if (this.accounts.has(account.username)) return false;
+    this.accounts.set(account.username, structuredClone(account));
+    return true;
   }
 }

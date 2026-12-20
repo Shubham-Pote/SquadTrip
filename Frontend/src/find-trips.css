@@ -58,6 +58,16 @@
 .discover-progress-summary { display: grid; gap: 9px; border-top: 1px solid #4d4057; padding-top: 14px; margin-top: 14px; font-size: 13px; color: var(--room-text-muted); }
 .discover-progress-summary .room-meter { min-height: 7px; }
 .discover-join-action > div { max-width: none; }
+.apply-modal { width: min(520px, 94vw); text-align: left; }
+.apply-modal h2 { font: 750 26px/1.2 Baloo, sans-serif; padding-right: 36px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.apply-intro { color: var(--room-text-muted); margin: 0 0 18px; line-height: 1.5; }
+.apply-form { display: grid; gap: 14px; }
+.apply-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 750; }
+.apply-form textarea, .apply-form select { width: 100%; border: 2px solid #5c5064; border-radius: 12px; background: #17131e; padding: 12px; font: inherit; font-size: 15px; color: var(--ink); }
+.apply-form textarea { resize: vertical; min-height: 104px; }
+.apply-form small { color: var(--room-text-muted); font-weight: 500; font-size: 12px; }
+.apply-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.apply-form .room-button-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
 @media(max-width:1030px){.discover-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:760px){.discover-overview-grid{grid-template-columns:1fr}.discover-toolbar{align-items:stretch;flex-direction:column;gap:12px}.discover-search{width:100%;min-width:0}.discover-toolbar-actions{width:100%}.discover-toolbar-actions .room-icon-button{flex-shrink:0}.discover-card-body{padding:16px}.discover-list-hero{min-height:205px;}}
-@media(max-width:520px){.discover-grid{grid-template-columns:1fr}.discover-card-art{height:160px}.discover-detail-list{grid-template-columns:1fr}.discover-detail-hero .room-hero-actions{width:100%}.discover-detail-hero .room-primary{flex:1}.discover-card-footer{font-size:12px}}
+@media(max-width:520px){.discover-grid{grid-template-columns:1fr}.discover-card-art{height:160px}.discover-detail-list{grid-template-columns:1fr}.discover-detail-hero .room-hero-actions{width:100%}.discover-detail-hero .room-primary{flex:1}.discover-card-footer{font-size:12px}.apply-row{grid-template-columns:1fr}}

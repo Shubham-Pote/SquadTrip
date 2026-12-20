@@ -3,6 +3,28 @@ import { SAMPLE_ROOM } from '../../Data/sample';
 import { call, createRoom, getRoom, issueInvite, joinRoom, makeTestApp, signIn } from './helpers';
 
 describe('03 share an invitation and 04 join the room', () => {
+  test('tentative and declined replies are organiser-only and never claim seats', async () => {
+    const { app } = makeTestApp();
+    const host = await signIn(app, 'rahul');
+    const guest = await signIn(app, 'sneha');
+    const member = await signIn(app, 'rohan');
+    const { roomId } = await createRoom(app, host);
+    const secret = await issueInvite(app, host, roomId);
+    const path = `/rooms/${roomId}`;
+    await joinRoom(app, member, roomId, secret);
+    const reply = (response: string) => call(app, guest, 'POST', `${path}/rsvp`, { secret, response });
+    expect((await reply('approved')).status).toBe(400);
+    expect((await reply('maybe')).status).toBe(200);
+    expect(await getRoom(app, host, roomId)).toMatchObject({ memberCount: 2, replyCount: 0, inviteReplies: [{ name: 'Sneha', response: 'maybe' }] });
+    expect((await getRoom(app, member, roomId)).inviteReplies).toBeUndefined();
+    expect((await call(app, guest, 'GET', path)).status).toBe(404);
+    expect((await reply('declined')).status).toBe(200);
+    expect((await call(app, guest, 'POST', `${path}/invite-preview`, { secret, details: true })).data.response).toBe('declined');
+    const fresh = await issueInvite(app, host, roomId);
+    expect((await reply('maybe')).status).toBe(403);
+    await joinRoom(app, guest, roomId, fresh);
+    expect(await getRoom(app, host, roomId)).toMatchObject({ memberCount: 3, inviteReplies: [] });
+  });
   test('only the organiser can issue an invite; the secret is returned once and stored hashed', async () => {
     const { app, store } = makeTestApp();
     const rahul = await signIn(app, 'rahul');

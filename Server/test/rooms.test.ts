@@ -11,6 +11,29 @@ const baseBody = {
 };
 
 describe('02 create a room', () => {
+  test('the organiser can close unused seats for the current squad, guarded against concurrent joins', async () => {
+    const { app } = makeTestApp();
+    const host = await signIn(app, 'rahul');
+    const friend = await signIn(app, 'sneha');
+    const guest = await signIn(app, 'rohan');
+    const { roomId } = await createRoom(app, host, { visibility: 'public' });
+    const secret = await issueInvite(app, host, roomId);
+    const close = (token: string, expectedRevision: number) =>
+      call(app, token, 'POST', `/rooms/${roomId}/close-seats`, { expectedRevision });
+    const initial = await getRoom(app, host, roomId);
+    expect((await close(host, initial.revision)).status).toBe(409);
+    expect((await joinRoom(app, friend, roomId, secret)).status).toBe(200);
+    expect((await close(host, initial.revision)).status).toBe(409);
+    await call(app, guest, 'POST', `/rooms/${roomId}/join-requests`, { application: { message: 'I love mountain trips!' } });
+    const current = await getRoom(app, host, roomId);
+    expect((await call(app, host, 'GET', '/rooms')).data.rooms[0].pendingApplications).toBe(1);
+    expect((await call(app, friend, 'GET', '/rooms')).data.rooms[0].pendingApplications).toBe(0);
+    expect((await close(friend, current.revision)).status).toBe(403);
+    expect((await close(host, current.revision)).status).toBe(200);
+    expect(await getRoom(app, host, roomId)).toMatchObject({ memberCount: 2, size: 2, inviteActive: false, joinRequests: [] });
+    expect((await joinRoom(app, guest, roomId, secret)).status).toBe(409);
+    expect((await call(app, guest, 'GET', `/rooms/public/${roomId}`)).data.requestStatus).toBe('declined');
+  });
   test('only the organiser can delete a trip', async () => {
     const { app } = makeTestApp();
     const host = await signIn(app, 'rahul');

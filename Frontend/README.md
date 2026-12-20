@@ -1,29 +1,12 @@
-# bun-react-tailwind-shadcn-template
+# SquadTrip frontend
 
-To install dependencies:
+The single frontend for SquadTrip. Run it from the repository root:
 
 ```bash
 bun install
+bun run dev
 ```
 
-To start a development server:
+The Bun dev server serves the app at http://localhost:5174 and proxies `/api/*` to the API server on `PORT` (default 3001).
 
-```bash
-bun dev
-```
-
-To run for production:
-
-```bash
-bun start
-```
-
-To type check:
-
-```bash
-bun check
-```
-
-Run `bun fmt` to format the code.
-
-This project was created using `bun init` in bun v1.4.5. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+Other commands from the root: `bun run build:frontend`, `bun run typecheck`, `bun test`.

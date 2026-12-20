@@ -30,6 +30,7 @@ const preferenceFields = {
   interests: uniqueStrings(1, 20),
   firmNeeds: uniqueStrings(0, 10),
   travelStyle: z.enum(TRAVEL_STYLES).optional(),
+  sharePersona: z.boolean().optional(),
   flexibleAspects: z.array(z.enum(FLEXIBLE_ASPECTS)).max(FLEXIBLE_ASPECTS.length)
     .refine(items => new Set(items).size === items.length, 'Choose each option once').optional(),
 };
@@ -55,6 +56,7 @@ export const CreateRoomSchema = z
     endDate: IsoDateSchema,
     size: z.number().int('Use a whole number').min(2, 'A trip needs at least 2 travellers').max(12, 'Up to 12 travellers'),
     destination: z.string().trim().min(1).max(60).optional(),
+    description: z.string().trim().min(1).max(300).optional(),
     visibility: z.enum(['public', 'private']).default('private'),
     creationRequestId: z.string().trim().min(1).max(100),
   })
@@ -65,9 +67,27 @@ export const CreateRoomSchema = z
   });
 
 export const InviteSecretSchema = z.object({ secret: z.string().trim().min(16).max(200) });
+export const InviteReplySchema = InviteSecretSchema.extend({ response: z.enum(['maybe', 'declined']) });
+export const JoinApplicationSchema = z.object({
+  message: z.string().trim().min(10, 'Tell the organiser a little about why you want to join').max(300, 'Keep it under 300 characters'),
+  travelStyle: z.enum(TRAVEL_STYLES).optional(),
+  origin: z.string().trim().min(1).max(60).optional(),
+});
+export const JoinRequestSchema = z.object({ application: JoinApplicationSchema });
 export const JoinRequestDecisionSchema = z.object({ decision: z.enum(['approve', 'decline']) });
-export const DeleteRoomSchema = z.object({ expectedRevision: z.number().int().positive() });
+export const RoomRevisionSchema = z.object({ expectedRevision: z.number().int().positive() });
 export const InvitePreviewSchema = InviteSecretSchema.extend({ details: z.boolean().optional() });
+
+const UsernameSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,20}$/, 'Use 3–20 lowercase letters, numbers or underscores');
+export const RegisterAccountSchema = z.object({
+  name: z.string().trim().min(1, 'Enter your name').max(60, 'Keep the name under 60 characters'),
+  username: UsernameSchema,
+  password: z.string().min(8, 'Use at least 8 characters').max(100),
+});
+export const SignInAccountSchema = z.object({
+  username: UsernameSchema,
+  password: z.string().min(1, 'Enter your password').max(100),
+});
 
 export const PreviewRequestSchema = z.object({
   expectedRevision: z.number().int().positive(),

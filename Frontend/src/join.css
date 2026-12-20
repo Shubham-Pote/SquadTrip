@@ -13,8 +13,6 @@
 }
 .invite-stage form{
   width:min(100%,480px);
-  --label:28%;
-  --end:8%;
 }
 .invite-stage label{
   display:flex;
@@ -49,36 +47,21 @@
   background:none;
 }
 .invite-input button{position:absolute;right:0;top:0;height:100%;width:40px;color:var(--muted)}
-.invite-stage dl{margin:14px 0 18px;display:grid;gap:6px}
-.invite-stage dl div{
-  display:grid;
-  grid-template-columns:var(--label) 1fr var(--end);
-  align-items:center;
-}
-.invite-stage dt{
-  padding-right:14px;
-  text-align:right;
-  text-transform:uppercase;
-  color:#e5dcec;
-  font:400 20px/1.1 BarlowCondensed,sans-serif;
-  letter-spacing:.04em;
-}
-.invite-stage dd{
-  margin:0;
-  display:grid;
-  place-items:center;
-  min-height:clamp(44px,6.6vh,58px);
-  border:3px solid #61546c;
-  border-radius:9px;
-  background:#261e31e8;
-  padding:6px 10px;
-  text-align:center;
-  font-weight:700;
-  overflow-wrap:anywhere;
-}
+.invite-postcard{overflow:hidden;overflow-wrap:anywhere;background:#241e2e;border:1px solid #665270;border-radius:22px;box-shadow:0 16px 48px #140c2699}
+.invite-landscape{height:clamp(98px,16vh,160px);background:url("./trip-room-banner.png") center/cover}
+.invite-copy{padding:clamp(18px,3vw,32px);text-align:center}
+.invite-copy h2{margin:10px 0}
+.invite-copy p,.invite-copy p[role=status]{color:var(--muted);font-size:14px;margin:14px 0;line-height:1.45}
+.invite-copy dl{padding:16px 0;display:grid;gap:12px;border-block:1px dashed #665270}
+.invite-copy dl div{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.invite-copy dt{color:var(--muted)}
+.invite-copy dd{margin:0;text-align:right;font-weight:700}
+.invite-copy .room-text-button{margin:auto}
+.rsvp-options{display:flex;gap:10px;margin-top:14px}
+.rsvp-options button{flex:1;min-height:44px;border:1px solid #695674;border-radius:9px;font-size:14px}
+.rsvp-options button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
 .invite-stage .confirm{
-  width:calc(100% - var(--label) - var(--end) - 12px);
-  margin-left:calc(var(--label) + 6px);
+  width:100%;
   border-radius:7px;
   box-shadow:0 4px 12px #100c1866;
   font-size:24px;
@@ -87,9 +70,6 @@
 #invite-status{min-height:36px;padding-top:12px;color:var(--muted);text-align:center;font-size:14px}
 #invite-status.invite-error{color:#ffb398}
 @media(max-width:800px){
-  .invite-stage form{--label:32%;--end:0%}
   .invite-input{width:100%}
-  .invite-stage dt{font-size:16px;letter-spacing:0;padding-right:8px}
-  .invite-stage dd{font-size:14px}
   .join-screen .setup .invite-input input{font-size:16px;padding:0 30px}
 }

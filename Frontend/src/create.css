@@ -77,7 +77,13 @@
 }
 .poster-title span{overflow-wrap:anywhere;display:flex;align-items:center;gap:7px}
 .poster-title svg:last-child{margin-left:9px}
-.setup-fields{gap:clamp(20px,3.1vh,34px)}
+.setup-fields{gap:clamp(16px,2.3vh,26px)}
+.trip-shortcuts{display:flex;flex-wrap:wrap;gap:7px}
+.trip-shortcuts button{font-size:13px;padding:9px 12px;border:1px solid #6c5678;color:#f2dff9;background:#34283e;border-radius:20px}
+.trip-shortcuts button:hover{border-color:var(--accent);color:var(--accent)}
+.trip-note summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:650}
+.trip-note label{margin-top:14px}
+.trip-note textarea{background:var(--paper);border:1px solid var(--control);border-radius:11px;font:500 16px DM;color:var(--ink);padding:12px;resize:vertical}
 .setup legend,.setup label{font-size:16px;font-weight:650;padding:0}
 .setup legend{margin-bottom:12px}
 .setup label{gap:10px}

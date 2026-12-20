@@ -19,6 +19,7 @@ import type {
 } from '../../../Shared/types';
 import type { Catalogue } from '../../../Data/packages';
 import { formatLongDate } from '../../../Shared/dates';
+import { personaFor } from '../../../Shared/personas';
 import { formatPaise } from '../../../Shared/money';
 import type { CandidateInternal, MemberQuote } from '../algorithms/planner';
 import { buildSharedPlan } from '../algorithms/planner';
@@ -110,6 +111,7 @@ export function projectRoom(
     avatarId: memberIdentities[userId]?.avatarId,
     isOrganiser: userId === room.organiserId,
     replied: Boolean(room.answers[userId]),
+    persona: room.answers[userId]?.sharePersona ? personaFor(room.answers[userId])?.title : undefined,
   }));
   const inviteActive = Boolean(room.invite && !room.invite.closed && room.invite.expiresAt > nowIso);
   const myVote =
@@ -130,9 +132,13 @@ export function projectRoom(
     revision: room.revision,
     catalogueVersion: room.catalogueVersion,
     members,
+    description: room.description,
+    inviteReplies: room.organiserId === callerId ? room.inviteReplies?.map(reply => ({
+      ...reply, name: memberIdentities[reply.userId]?.name ?? reply.userId,
+    })) : undefined,
     inviteActive,
     inviteExpiresAt: room.invite?.expiresAt,
-    joinRequests: callerId === room.organiserId ? (room.joinRequests ?? []).filter(request => request.status === 'pending' && !room.members.includes(request.userId)).map(request => ({ ...memberIdentities[request.userId], userId: request.userId, name: memberIdentities[request.userId]?.name ?? request.userId, requestedAt: request.requestedAt })) : undefined,
+    joinRequests: callerId === room.organiserId ? (room.joinRequests ?? []).filter(request => request.status === 'pending' && !room.members.includes(request.userId)).map(request => ({ ...memberIdentities[request.userId], userId: request.userId, name: memberIdentities[request.userId]?.name ?? request.userId, requestedAt: request.requestedAt, application: request.application })) : undefined,
     proposal: room.proposal ? projectProposal(room.proposal, catalogue) : undefined,
     approvalCount: approvalCount(room),
     myVote: myVote ? { ...myVote } : undefined,
@@ -147,6 +153,7 @@ export function projectRoom(
 
 export function projectPublicTrip(room: Room, callerId: string, organiser: DevUserView): PublicTripOverview {
   return {
+    description: room.description,
     roomId: room.roomId,
     name: room.name,
     startDate: room.startDate,
@@ -165,7 +172,13 @@ export function projectPublicTrip(room: Room, callerId: string, organiser: DevUs
 }
 
 export function projectRoomSummary(room: Room, callerId: string): RoomSummary {
+  const latest = room.events.at(-1);
   return {
+    latestEvent: latest ? { at: latest.at, summary: latest.summary } : undefined,
+    hasReplied: Boolean(room.answers[callerId]),
+    hasVoted: Boolean(room.proposal && room.votes[callerId]?.proposalId === room.proposal.proposalId),
+    pendingApplications: room.organiserId === callerId
+      ? (room.joinRequests ?? []).filter(request => request.status === 'pending').length : 0,
     visibility: room.visibility ?? 'private',
     roomId: room.roomId,
     name: room.name,

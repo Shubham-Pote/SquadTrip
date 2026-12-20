@@ -1,15 +1,14 @@
 {
   "name": "squadtrip",
   "private": true,
-  "workspaces": ["Client", "Server"],
+  "workspaces": ["Frontend", "Server"],
   "scripts": {
     "dev": "bun scripts/dev.mjs",
     "dev:server": "bun run Server/src/dev.ts",
-    "dev:client": "bun run --cwd Client dev",
     "dev:frontend": "bun run --cwd Frontend dev",
     "test": "bun test",
-    "typecheck": "tsc -p Server/tsconfig.json --noEmit && tsc -p Client/tsconfig.json --noEmit",
-    "build:client": "bun run --cwd Client build"
+    "typecheck": "tsc -p Server/tsconfig.json --noEmit && tsc -p Frontend/tsconfig.json --noEmit",
+    "build:frontend": "bun run --cwd Frontend build"
   },
   "dependencies": {
     "zod": "^3.24.1"

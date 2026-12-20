@@ -4,6 +4,7 @@ import { Backpack, BedDouble, Bus, Camera, Coffee, Compass, HeartPulse, IndianRu
 import { DayPicker, type DateRange } from "react-day-picker";
 import { FIRM_NEEDS, interestLabel } from "../../Data/packages";
 import { FLEXIBLE_ASPECTS, type Preference, type RoomView } from "../../Shared/types";
+import { personaFor } from "../../Shared/personas";
 import { formatPaise, parseRupeesToPaise, paiseToRupeeInput } from "../../Shared/money";
 import { dates, isoDay } from "./home";
 import "react-day-picker/style.css";
@@ -73,13 +74,14 @@ function toggle<T>(items: T[], item: T): T[] {
   return items.includes(item) ? items.filter(value => value !== item) : [...items, item];
 }
 
-export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep }: { room: RoomView; saved: Preference | null; onSave: (preference: Preference) => Promise<void>; busy: boolean; onCancel: () => void; editStep?: number }) {
+export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep, cancelLabel = "Back to overview" }: { room: RoomView; saved: Preference | null; onSave: (preference: Preference) => Promise<void>; busy: boolean; onCancel: () => void; editStep?: number; cancelLabel?: string }) {
   const [step, setStep] = useState(editStep ?? 0);
   const editing = editStep !== undefined;
   const [origin, setOrigin] = useState(saved?.origin ?? "");
   const [budget, setBudget] = useState(saved ? paiseToRupeeInput(saved.budgetPaise) : "");
   const [interests, setInterests] = useState(saved?.interests ?? []);
   const [style, setStyle] = useState<Preference["travelStyle"]>(saved?.travelStyle);
+  const [sharePersona, setSharePersona] = useState(saved?.sharePersona ?? false);
   const [flexible, setFlexible] = useState<NonNullable<Preference["flexibleAspects"]>>(saved?.flexibleAspects ?? []);
   const [from, setFrom] = useState(saved?.earliestDeparture ?? room.startDate);
   const [to, setTo] = useState(saved?.latestReturn ?? room.endDate);
@@ -94,18 +96,19 @@ export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep 
     event.preventDefault();
     if (busy || !valid) return;
     if (!editing && step < questions.length - 1) setStep(step + 1);
-    else if (origin.trim() && paise !== null && interests.length && validDates) await onSave({ origin: origin.trim(), budgetPaise: paise, interests, travelStyle: style, flexibleAspects: editing && step !== 4 ? saved?.flexibleAspects : flexible, earliestDeparture: from, latestReturn: to, firmNeeds: needs });
+    else if (origin.trim() && paise !== null && interests.length && validDates) await onSave({ origin: origin.trim(), budgetPaise: paise, interests, travelStyle: style, sharePersona, flexibleAspects: editing && step !== 4 ? saved?.flexibleAspects : flexible, earliestDeparture: from, latestReturn: to, firmNeeds: needs });
   }
 
   return <form className="room-quiz" onSubmit={next}>
-    <div className="quiz-top"><span>{editing ? "EDIT PREFERENCE" : "YOUR TRAVEL PROFILE"}</span><span><Lock size={15}/> Private to you</span></div>
+    <div className="quiz-top"><span>{editing ? "EDIT PREFERENCE" : "YOUR TRAVEL PROFILE"}</span><span><Lock size={15}/> {sharePersona ? "Persona shared" : "Private to you"}</span></div>
     {!editing && <div className="quiz-steps" aria-label={`Question ${step + 1} of ${questions.length}`}>
       {questions.map((_, i) => <span key={i} data-current={i === step} data-complete={i < step}/>)}</div>}
     <div key={step} className="quiz-question" data-step={step}>
       {!editing && <p className="quiz-number">Question {step + 1} of {questions.length}</p>}
       <h2>{heading[0]}</h2><p>{heading[1]}</p>
-      {step === 0 && <div className="quiz-city"><label htmlFor="departure-city">Your departure city</label><div className="quiz-city-input"><MapPin size={26}/><input id="departure-city" value={origin} onChange={event => setOrigin(event.target.value)} autoComplete="address-level2" maxLength={100} placeholder="Type any city…"/></div>
-        <div className="quiz-city-suggestions" aria-label="Suggested cities">{["Pune", "Mumbai", "Delhi", "Bengaluru", "Hyderabad", "Chennai", "Kolkata", "Ahmedabad"].map(city => <Answer compact key={city} selected={origin.toLowerCase() === city.toLowerCase()} onClick={() => setOrigin(city)}>{city}</Answer>)}</div>
+      {step === 0 && <div className="quiz-city"><label htmlFor="departure-city">Your departure city</label><div className="quiz-city-input"><MapPin size={26}/><input id="departure-city" value={origin} onChange={event => setOrigin(event.target.value)} autoComplete="address-level2" maxLength={100} placeholder="Type your departure city"/></div>
+        <div className="quiz-city-suggestions" aria-label="Suggested cities">{["Pune", "Mumbai", "Delhi"].map(city => <Answer compact key={city} selected={origin.toLowerCase() === city.toLowerCase()} onClick={() => setOrigin(city)}>{city}</Answer>)}</div>
+        <p className="quiz-caption">Sample routes currently depart from Pune, Mumbai and Delhi.</p>
       </div>}
       {step === 1 && <><div className="quiz-answers four">{[5000, 10000, 15000, 20000].map((amount, i) => <Answer key={amount} selected={budget === String(amount)} onClick={() => setBudget(String(amount))}>
         <span className="answer-icon" data-tone={i}><Wallet size={29}/></span><strong>₹{amount.toLocaleString("en-IN")}</strong>
@@ -115,9 +118,12 @@ export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep 
       }}><span className="answer-icon" data-tone={i % 4}><Icon size={30}/></span><strong>{label}</strong></Answer>)}</div>
         {oldInterests.length > 0 && <div className="quiz-chips">{oldInterests.map(id => <Answer compact key={id} selected onClick={() => setInterests(toggle(interests, id))}>{interestLabel(id)}</Answer>)}</div>}
         <p className="quiz-caption">{interests.length} selected</p></>}
-      {step === 3 && <div className="quiz-answers four">{styles.map(({ id, label, detail, icon: Icon }, i) => <Answer key={id} selected={style === id} onClick={() => setStyle(id)}>
+      {step === 3 && <><div className="quiz-answers four">{styles.map(({ id, label, detail, icon: Icon }, i) => <Answer key={id} selected={style === id} onClick={() => setStyle(id)}>
         <span className="answer-icon" data-tone={i}><Icon size={31}/></span><strong>{label}</strong><small>{detail}</small>
-      </Answer>)}</div>}
+      </Answer>)}</div>
+        {style && <label className="persona-consent"><input type="checkbox" checked={sharePersona} onChange={e => setSharePersona(e.target.checked)}/>
+          Show my travel style as “{personaFor({ travelStyle: style })?.title}” to this squad</label>}
+      </>}
       {step === 4 && <><div className="quiz-answers three quiz-flex-options">{FLEXIBLE_ASPECTS.map((id, i) => {
         const Icon = flexibleIcons[id];
         return <Answer key={id} selected={flexible.includes(id)} onClick={() => setFlexible(toggle(flexible, id))}><span className="answer-icon" data-tone={i % 4}><Icon size={30}/></span><strong>{flexibleLabels[id]}</strong></Answer>;
@@ -129,13 +135,14 @@ export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep 
       })}<Answer selected={needs.length === 0} onClick={() => setNeeds([])}><span className="answer-icon" data-tone={3}><Check size={31}/></span><strong>No restrictions</strong></Answer></div><p className="quiz-caption">Optional · Select all that apply.</p></>}
     </div>
     {saved && (room.proposal || room.agreement) && <p className="quiz-warning">Changing your answers can reopen the group's decision.</p>}
-    <div className="quiz-footer"><button type="button" className="room-secondary" disabled={busy} onClick={() => !editing && step ? setStep(step - 1) : onCancel()}><ArrowLeft size={18}/>{editing ? "Cancel" : step ? "Previous" : "Back to overview"}</button>
+    <div className="quiz-footer"><button type="button" className="room-secondary" disabled={busy} onClick={() => !editing && step ? setStep(step - 1) : onCancel()}><ArrowLeft size={18}/>{editing ? "Cancel" : step ? "Previous" : cancelLabel}</button>
       <button className="room-primary" disabled={!valid || busy}>{busy ? "Saving…" : editing ? "Save changes" : step === questions.length - 1 ? "Save my preferences" : "Next question"}<ArrowRight size={18}/></button></div>
   </form>;
 }
 
 export function PreferenceSummary({ saved, onEdit }: { saved: Preference; onEdit: (step: number) => void }) {
   const style = styles.find(item => item.id === saved.travelStyle);
+  const persona = personaFor(saved);
   const choices = [
     { label: "Departure city", value: saved.origin, icon: MapPin },
     { label: "My travel budget", value: formatPaise(saved.budgetPaise), icon: Wallet },
@@ -146,7 +153,12 @@ export function PreferenceSummary({ saved, onEdit }: { saved: Preference; onEdit
     { label: "Essential travel requirements", value: saved.firmNeeds.length ? saved.firmNeeds.map(id => FIRM_NEEDS.find(need => need.id === id)?.label ?? interestLabel(id)) : "No restrictions", icon: TrainFront },
   ];
   return <section className="room-preference-summary">
-    <div className="preference-summary-heading"><h2>My travel preferences</h2><span><Lock size={15}/> Private to you</span></div>
+    <div className="preference-summary-heading"><h2>My travel preferences</h2><span><Lock size={15}/> {saved.sharePersona ? "Only persona shared" : "Private to you"}</span></div>
+    {persona && <div className="room-card persona-card" data-persona={persona.id}>
+      <span className="persona-kicker">Your travel persona</span>
+      <strong>{persona.title}</strong>
+      <p>{persona.tagline}</p>
+    </div>}
     <div className="preference-summary-grid">{choices.map(({ label, value, icon: Icon }, i) => <article className="room-card preference-summary-card" key={label}>
       <span className="answer-icon" data-tone={i % 4}><Icon size={25}/></span>
       <div><h3>{label}</h3>{Array.isArray(value) ? <div className="preference-values">{value.map(item => <span key={item}>{item}</span>)}</div> : <strong>{value}</strong>}</div>
