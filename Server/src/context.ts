@@ -2,6 +2,7 @@ import type { MiddlewareHandler } from 'hono';
 import type { Catalogue } from '../../Data/packages';
 import { CATALOGUE } from '../../Data/packages';
 import { API_SCOPE, verifyDevToken } from './auth/tokens';
+import type { CognitoAuthService } from './auth/cognitoAuth';
 import { AppError } from './lib/errors';
 import type { LogSink } from './lib/logging';
 import { consoleLogSink } from './lib/logging';
@@ -45,6 +46,7 @@ export type AppDeps = {
   catalogue: Catalogue;
   logger: LogSink;
   authMode: 'dev' | 'cognito';
+  cognitoAuth?: CognitoAuthService;
   allowedOrigins: string[];
 };
 
@@ -59,6 +61,7 @@ export function resolveDeps(overrides: Partial<AppDeps> = {}): AppDeps {
     catalogue: overrides.catalogue ?? CATALOGUE,
     logger: overrides.logger ?? consoleLogSink,
     authMode: overrides.authMode ?? 'dev',
+    cognitoAuth: overrides.cognitoAuth,
     allowedOrigins: overrides.allowedOrigins ?? (process.env.SQUADTRIP_ALLOWED_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
   };
 }
@@ -69,7 +72,10 @@ function cognitoClaims(c: { env?: AppBindings }): AuthClaims | null {
   if (!raw) return null;
   const sub = typeof raw.sub === 'string' ? raw.sub : '';
   const scope = typeof raw.scope === 'string' ? raw.scope : '';
-  if (!sub || !scope.split(' ').includes(API_SCOPE)) return null;
+  const scopes = scope.split(' ');
+  // Hosted UI access tokens carry squadtrip/api; InitiateAuth user tokens carry the Cognito admin scope.
+  const hasScope = scopes.includes(API_SCOPE) || scopes.includes('aws.cognito.signin.user.admin');
+  if (!sub || raw.token_use !== 'access' || !hasScope) return null;
   const nameClaim = [raw.name, raw.username, raw['cognito:username']].find((value) => typeof value === 'string' && value.trim());
   return { sub, name: typeof nameClaim === 'string' ? nameClaim.trim() : 'Traveller', scope };
 }

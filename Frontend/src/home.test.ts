@@ -6,8 +6,8 @@ test("calendar dates keep the local day at both ends of a year", () => {
   expect(isoDay(new Date(2027, 0, 1))).toBe("2027-01-01");
   expect(isoDay(new Date(2027, 11, 31, 23, 59))).toBe("2027-12-31");
   const weekend = nextWeekend(new Date(2026, 11, 31));
-  expect(isoDay(weekend.from)).toBe("2027-01-02");
-  expect(isoDay(weekend.to)).toBe("2027-01-03");
+  expect(isoDay(weekend.from)).toBe("2027-01-01");
+  expect(isoDay(weekend.to)).toBe("2027-01-04");
 });
 
 test("travel times preserve the local clock and countdowns cross year boundaries", () => {

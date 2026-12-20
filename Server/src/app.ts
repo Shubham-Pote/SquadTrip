@@ -6,6 +6,7 @@ import { requireAuth, resolveDeps } from './context';
 import { AppError } from './lib/errors';
 import type { LogEntry } from './lib/logging';
 import { registerAccountRoutes } from './routes/accounts';
+import { registerCognitoAccountRoutes } from './routes/cognitoAccounts';
 import { registerDevRoutes } from './routes/dev';
 import { registerInviteRoutes } from './routes/invites';
 import { registerLeaveRoutes } from './routes/leave';
@@ -133,6 +134,8 @@ export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
   if (deps.authMode === 'dev') {
     registerDevRoutes(app, deps);
     registerAccountRoutes(app, deps);
+  } else {
+    registerCognitoAccountRoutes(app, deps);
   }
 
   const api = new Hono<AppEnv>();

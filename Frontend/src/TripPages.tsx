@@ -79,7 +79,6 @@ export function TripPage({ page, userId, room, me, onBack, onEditPreferences, on
     {page === "travel" && <TravelDay key={room.agreement?.agreementId} room={room} me={me} onSection={onSection}/>}
     <div className="trip-page-footer">
       <button className="room-secondary" onClick={onBack}><ArrowLeft size={17}/> Back to trip room</button>
-      {page === "availability" && <button className="room-secondary" onClick={() => onSection("squad")}>Open squad <ArrowRight size={16}/></button>}
     </div>
   </main>;
 }

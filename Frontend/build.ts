@@ -16,8 +16,6 @@ const result = await Bun.build({
   sourcemap: "linked",
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
-    __SQUADTRIP_COGNITO_DOMAIN__: JSON.stringify(process.env.SQUADTRIP_COGNITO_DOMAIN ?? ""),
-    __SQUADTRIP_COGNITO_CLIENT_ID__: JSON.stringify(process.env.SQUADTRIP_COGNITO_CLIENT_ID ?? ""),
   },
 });
 
