@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Chevron, Calendar, Search, Close, Globe, Lock, Minus, Plus, Squad } from "./components/TripIcons";
+import { ArrowLeft, ArrowRight, Chevron, Calendar, Close, Globe, Lock, Minus, Plus, Squad } from "./components/TripIcons";
 import { Postmark, TerrainIcon } from "./components/TravelKit";
-import { useCombobox } from "downshift";
+import { LocationInput } from "./LocationInput";
+import type { LocationResult } from "../../Shared/locations";
 import { motion, useReducedMotion } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -23,18 +24,18 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [destination, setDestination] = useState(initialDestination ?? "");
+  const [place, setPlace] = useState<LocationResult>();
   const [terrainOverride, setTerrainOverride] = useState<TerrainId>();
   const [places, setPlaces] = useState<string[]>([]);
-  const [catalogueError, setCatalogueError] = useState(false);
   const query = destination.trim().toLowerCase();
   const choice = Math.max(0, posters.indexOf(query));
-  const items = places.filter(place => place.toLowerCase().includes(query));
-  const autoRegion = regionForDestination(destination);
+  const autoRegion = place ? REGIONS[place.terrain ?? "open"] : regionForDestination(destination);
   const activeRegion = terrainOverride ? REGIONS[terrainOverride] : autoRegion;
-  const search = useCombobox({
-    items, inputValue: destination,
-    onInputValueChange: ({inputValue}) => { setDestination(inputValue); setTerrainOverride(undefined); },
-  });
+  function changeDestination(name: string, selected?: LocationResult) {
+    setDestination(name);
+    setPlace(selected);
+    setTerrainOverride(undefined);
+  }
   const today = new Date(indiaDay.format(new Date()) + "T00:00:00");
   const [month, setMonth] = useState(today);
   const [size, setSize] = useState("6");
@@ -53,7 +54,7 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
   useEffect(() => {
     api<{destinations: string[]}>("/destinations")
       .then(data => setPlaces(data.destinations))
-      .catch(() => setCatalogueError(true));
+      .catch(() => setPlaces([]));
   }, []);
 
   async function submit(event: FormEvent) {
@@ -70,7 +71,8 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
       const result = await api<CreateRoomResponse>("/rooms", {
         name: name.trim(), startDate: isoDay(from), endDate: isoDay(to),
         description: description.trim() || undefined,
-        size: count, visibility, destination: places.find(place => place.toLowerCase() === query) ?? (destination.trim() || undefined),
+        size: count, visibility, destination: place?.name ?? places.find(item => item.toLowerCase() === query) ?? (destination.trim() || undefined),
+        destinationPlaceId: place?.id, terrain: activeRegion.id,
         creationRequestId: requestId,
       });
       rememberTerrain(result.roomId, activeRegion.id);
@@ -109,7 +111,7 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
       <form onSubmit={submit}>
         <fieldset disabled={busy} className="setup-fields">
           <div className="trip-shortcuts" role="group" aria-label="Quick start">
-            <button type="button" onClick={() => { search.reset(); setDestination(""); setTerrainOverride(undefined); }}>Decide together</button>
+            <button type="button" onClick={() => changeDestination("")}>Decide together</button>
             <button type="button" onClick={() => setRange(nextWeekend(today))}>Weekend getaway</button>
             <button type="button" aria-pressed={visibility === "public"} onClick={() => setVisibility("public")}>Find companions</button>
           </div>
@@ -118,37 +120,18 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
               value={name} onChange={event => setName(event.target.value)}/>
           </label>
           <div className="places">
-            <label {...search.getLabelProps()}>Destination <span>optional</span></label>
-            <div className="search-box">
-              <Search size={18}/>
-              <input {...search.getInputProps({
-                name: "destination", maxLength: 60, placeholder: "Search destinations", "aria-describedby": "destination-help",
-                onFocus: () => search.openMenu(),
-              })}/>
-              {destination && <button type="button" aria-label="Clear destination" onClick={() => {
-                setDestination("");
-                setTerrainOverride(undefined);
-                search.reset();
-              }}><Close size={18}/></button>}
-              <ul {...search.getMenuProps()} hidden={!search.isOpen || !items.length}>
-                {search.isOpen && items.map((place, index) =>
-                  <li key={place} {...search.getItemProps({item: place, index})}
-                    className={search.highlightedIndex === index ? "highlight" : ""}>
-                    <span className="place-art" style={artwork(Math.max(0, posters.indexOf(place.toLowerCase())))}/>
-                    {place}
-                  </li>)}
-              </ul>
-            </div>
-            <p id="destination-help">{catalogueError ? "Suggestions unavailable. You can still enter a place." :
-              !query ? "Leave blank to decide together." :
-              !items.length ? "No match. You can still suggest this place." :
-              "Your group can still choose another destination."}</p>
+            <label htmlFor="destination">Destination <span>optional</span></label>
+            <LocationInput id="destination" value={destination} onChange={changeDestination} maxLength={60}
+              placeholder="Search destinations" fallback={places} describedBy="destination-help"
+              artwork={name => <span className="place-art" style={artwork(Math.max(0, posters.indexOf(name.toLowerCase())))}/>}/>
+            <p id="destination-help">{place ? [place.district, place.state].filter(Boolean).join(", ") :
+              query ? "Your group can still choose another destination." : "Leave blank to decide together."}</p>
           </div>
           <fieldset className="terrain-picker" data-region={activeRegion.id}>
-            <legend>Terrain &amp; room paper <span>{activeRegion.id === "open" ? "optional" : "auto"}</span></legend>
+            <legend>Terrain &amp; room paper <span>{terrainOverride ? "selected" : activeRegion.id === "open" ? "optional" : "auto"}</span></legend>
             <div className="terrain-options">
               {TERRAINS.map(meta => <button type="button" key={meta.id} data-region={meta.id} aria-pressed={activeRegion.id === meta.id}
-                onClick={() => setTerrainOverride(meta.id)}>
+                onClick={() => setTerrainOverride(current => current === meta.id ? undefined : meta.id)}>
                 <TerrainIcon id={meta.id} size={20}/>
                 <span><strong>{meta.label}</strong><small>{meta.sub}</small></span>
               </button>)}

@@ -203,9 +203,10 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
   async function save(preference: Preference) {
     if (!room || !me) return;
     const fromTool = !!toolFlow && toolFlow.page === page;
+    const answers = { ...preference, originPlaceId: preference.originPlaceId ?? null };
     await run(async () => {
       try {
-        await api(path + "/me", { ...preference, expectedRevision: room.revision }, "PUT");
+        await api(path + "/me", { ...answers, expectedRevision: room.revision }, "PUT");
       } catch (e) {
         if (!(e instanceof Error && "code" in e && e.code === "stale_revision")) throw e;
         const fresh = await api<RoomMeView>(path + "/me");
@@ -213,7 +214,7 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
             me.agreement?.agreementId !== fresh.agreement?.agreementId || me.proposal?.proposalId !== fresh.proposal?.proposalId) {
           throw new Error("Your answers or the proposed plan changed elsewhere. Close this form and refresh before editing again.");
         }
-        await api(path + "/me", { ...preference, expectedRevision: fresh.revision }, "PUT");
+        await api(path + "/me", { ...answers, expectedRevision: fresh.revision }, "PUT");
       }
       await load();
       setIntro(false);
@@ -261,7 +262,7 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
   const place = room?.agreement?.destinationName || room?.proposal?.destinationName || room?.destination || "Destination to be decided";
   const visibleTabs = availableTabs(room, me);
   const travel = room?.agreement ?? room;
-  const region = regionForRoom(roomId, place === "Destination to be decided" ? undefined : place);
+  const region = regionForRoom(roomId, place, room?.terrain);
   const previousStatus = useRef<RoomView["status"] | undefined>(undefined);
 
   useEffect(() => {

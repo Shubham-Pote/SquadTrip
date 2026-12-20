@@ -1,4 +1,6 @@
-export type TerrainId = "snow" | "dune" | "backwater" | "cloud";
+import { classifyTerrain, type TerrainId } from "../../Shared/terrain";
+
+export type { TerrainId };
 export type RegionId = TerrainId | "open";
 
 export type RegionMeta = {
@@ -55,45 +57,12 @@ export const REGIONS: Record<RegionId, RegionMeta> = {
 export type TerrainMeta = RegionMeta & { id: TerrainId };
 export const TERRAINS: TerrainMeta[] = [REGIONS.snow, REGIONS.dune, REGIONS.backwater, REGIONS.cloud] as TerrainMeta[];
 
-const KEYWORDS: Record<TerrainId, string[]> = {
-  snow: [
-    "manali", "mussoorie", "rishikesh", "shimla", "dharamshala", "mcleodganj", "auli", "spiti", "kasol",
-    "leh", "ladakh", "kashmir", "srinagar", "gulmarg", "pahalgam", "nainital", "ranikhet", "almora",
-    "kausani", "chopta", "tungnath", "kedarnath", "badrinath", "haridwar", "dehradun", "dalhousie",
-    "khajjiar", "kufri", "chail", "jibhi", "tirthan", "solang", "lahaul", "kargil", "uttarakhand",
-    "himachal", "himalaya", "himalayas", "kumaon", "garhwal", "mountain", "snow", "snowline",
-  ],
-  dune: [
-    "jaipur", "jaisalmer", "jodhpur", "udaipur", "bikaner", "pushkar", "ajmer", "ranthambore",
-    "kutch", "rann", "bhuj", "mandawa", "bundi", "mount abu", "barmer", "pali", "rajasthan", "thar",
-    "desert", "dunes", "dune", "marwar", "mewar", "shekhawati", "chittorgarh", "alwar", "bharatpur",
-  ],
-  backwater: [
-    "goa", "kerala", "kochi", "cochin", "alleppey", "alappuzha", "munnar", "varkala", "kovalam",
-    "kollam", "kumarakom", "thekkady", "wayanad", "coorg", "gokarna", "udupi", "mangalore",
-    "pondicherry", "puducherry", "kanyakumari", "palolem", "anjuna", "calangute", "vagator",
-    "backwater", "backwaters", "coast", "coastal", "ghat", "ghats", "monsoon", "beach",
-  ],
-  cloud: [
-    "shillong", "cherrapunji", "sohra", "dawki", "meghalaya", "kaziranga", "majuli", "assam",
-    "guwahati", "tezpur", "tawang", "arunachal", "ziro", "pasighat", "itanagar", "kohima",
-    "nagaland", "manipur", "imphal", "mizoram", "aizawl", "tripura", "agartala", "gangtok",
-    "sikkim", "darjeeling", "kalimpong", "pelling", "lachung", "lachen", "north east", "northeast",
-    "seven sisters", "cloud hills", "cloud", "tea garden", "tea estate", "tawang", "bomdila",
-  ],
-};
-
 function normalise(value: string) {
   return value.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function regionForDestination(destination?: string): RegionMeta {
-  const text = normalise(destination ?? "");
-  if (!text) return REGIONS.open;
-  for (const id of ["cloud", "backwater", "dune", "snow"] as TerrainId[]) {
-    if (KEYWORDS[id].some(word => text.includes(word))) return REGIONS[id];
-  }
-  return REGIONS.open;
+  return REGIONS[classifyTerrain(destination ?? "")];
 }
 
 const storageKey = (roomId: string) => `squadtrip.terrain.${roomId}`;
@@ -110,15 +79,14 @@ export function savedTerrain(roomId?: string): RegionMeta | undefined {
   if (!roomId) return undefined;
   try {
     const value = localStorage.getItem(storageKey(roomId));
-    if (value && value !== "open" && value in REGIONS) return REGIONS[value as RegionId];
+    if (value && isTerrain(value)) return REGIONS[value];
   } catch { /* ignore */ }
   return undefined;
 }
 
-export function regionForRoom(roomId: string | undefined, destination?: string): RegionMeta {
-  const resolved = regionForDestination(destination);
-  if (resolved.id !== "open") return resolved;
-  return savedTerrain(roomId) ?? REGIONS.open;
+export function regionForRoom(roomId: string | undefined, destination?: string, terrain?: RegionId): RegionMeta {
+  if (terrain) return REGIONS[terrain];
+  return savedTerrain(roomId) ?? regionForDestination(destination);
 }
 
 export function routeCode(place?: string) {
@@ -128,4 +96,4 @@ export function routeCode(place?: string) {
   return words[0]!.slice(0, 3).toUpperCase();
 }
 
-export const isTerrain = (value: string): value is TerrainId => value in REGIONS && value !== "open";
+export const isTerrain = (value: string): value is TerrainId => Object.hasOwn(REGIONS, value) && value !== "open";

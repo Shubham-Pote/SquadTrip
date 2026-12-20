@@ -5,7 +5,7 @@ import type { RoomMeView, RoomView } from "../../Shared/types";
 import { formatPaise } from "../../Shared/money";
 import { ArrowLeft, ArrowRight, Chevron } from "./components/TripIcons";
 import { Postmark } from "./components/TravelKit";
-import { regionForDestination, routeCode } from "./regions";
+import { regionForRoom, routeCode } from "./regions";
 import { dates, indiaDay, travelTime } from "./home";
 import { Portrait } from "./Portrait";
 import { Wishlist } from "./Wishlist";
@@ -52,7 +52,7 @@ type PageProps = {
 export function TripPage({ page, userId, room, me, onBack, onEditPreferences, onSection, warning, error, notice, busy, onRetry }: PageProps) {
   const title = pageTitle(page);
   const destination = room.agreement?.destinationName ?? room.proposal?.destinationName ?? room.destination;
-  const region = regionForDestination(destination);
+  const region = regionForRoom(room.roomId, destination, room.terrain);
   return <main className="trip-room trip-page" data-page={page} data-region={region.id}>
     <header className="room-header">
       <button className="room-back" onClick={onBack}><ArrowLeft size={18}/> Trip room</button>

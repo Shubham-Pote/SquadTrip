@@ -1,8 +1,47 @@
 import { describe, expect, test } from 'bun:test';
 import { SAMPLE_ANSWERS, SAMPLE_MEMBERS } from '../../Data/sample';
-import { call, createRoom, getRoom, issueInvite, joinRoom, makeTestApp, savePreference, signIn, setupSampleRoom } from './helpers';
+import { call, confirmBestComparePlan, createRoom, getRoom, issueInvite, joinRoom, makeTestApp, savePreference, signIn, setupSampleRoom } from './helpers';
 
 describe('05 save private preferences', () => {
+  test('departure IDs remain private and clear when the city changes', async () => {
+    const { app } = makeTestApp();
+    const owner = await signIn(app, 'rahul');
+    const { roomId } = await createRoom(app, owner);
+    const saved = { ...SAMPLE_ANSWERS.rahul, originPlaceId: 'in:pune' };
+    expect((await savePreference(app, owner, roomId, saved)).status).toBe(200);
+    const read = async () => (await call(app, owner, 'GET', `/rooms/${roomId}/me`)).data.preference;
+    expect((await read()).originPlaceId).toBe('in:pune');
+    expect(JSON.stringify(await getRoom(app, owner, roomId))).not.toContain('in:pune');
+    await savePreference(app, owner, roomId, SAMPLE_ANSWERS.rahul);
+    expect((await read()).originPlaceId).toBe('in:pune');
+    await savePreference(app, owner, roomId, { ...SAMPLE_ANSWERS.rahul, origin: 'Mumbai' });
+    expect((await read()).originPlaceId).toBeUndefined();
+  });
+
+  test('place IDs distinguish namesakes and only a change in routing invalidates the agreement', async () => {
+    const { app } = makeTestApp();
+    const { roomId, tokens } = await setupSampleRoom(app);
+    await confirmBestComparePlan(app, tokens, roomId);
+    const path = `/rooms/${roomId}`;
+    const save = async (originPlaceId: string | null) => {
+      const { revision } = await getRoom(app, tokens.rahul, roomId);
+      const result = await call(app, tokens.rahul, 'PUT', path + '/me', {
+        ...SAMPLE_ANSWERS.rahul, originPlaceId, expectedRevision: revision,
+      });
+      expect(result.status).toBe(200);
+      return result.data;
+    };
+    expect((await save('geonames:1259229')).status).toBe('confirmed');
+    const namesake = await save('geonames:99999999');
+    expect(namesake.status).toBe('review');
+    const compare = async (expectedRevision: number) =>
+      (await call(app, tokens.sneha, 'POST', path + '/preview', { expectedRevision, kind: 'compare' })).data;
+    expect((await compare(namesake.revision)).candidates).toEqual([]);
+    const manual = await save(null);
+    expect((await compare(manual.revision)).candidates.length).toBeGreaterThan(0);
+    expect((await call(app, tokens.rahul, 'GET', path + '/me')).data.preference.originPlaceId).toBeUndefined();
+  });
+
   test('reply count advances 1..6, status flips collecting -> ready, and answers never appear in shared views', async () => {
     const app = makeTestApp().app;
     const rahul = await signIn(app, 'rahul');

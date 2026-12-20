@@ -9,6 +9,7 @@ import type {
   TravelMode,
 } from '../../../Shared/types';
 import { ORIGINS } from '../../../Shared/types';
+import { catalogueOrigin } from '../../../Shared/locations';
 import { addDaysIso, diffDaysIso, formatDayMonth, isoToUtcMidnight, isValidIsoDate } from '../../../Shared/dates';
 import type { Catalogue, DestinationPackage, LegTemplate, RouteOption, StayOption } from '../../../Data/packages';
 import { stableHash } from '../lib/ids';
@@ -78,7 +79,7 @@ const MODES: TravelMode[] = ['flight', 'train', 'bus', 'cab'];
 
 function routingOrigin(preference?: Preference): Origin | undefined {
   if (!preference) return undefined;
-  return ORIGINS.find(origin => origin.toLowerCase() === preference.origin.trim().toLowerCase());
+  return catalogueOrigin(preference.origin, preference.originPlaceId);
 }
 
 function timeMinutes(value: unknown): number | null {

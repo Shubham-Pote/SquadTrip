@@ -72,6 +72,8 @@ export function registerInviteRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
     const { name, destination, startDate, endDate, size } = room;
     return c.json({
       name, destination, startDate, endDate, size, alreadyMember,
+      destinationPlaceId: room.destinationPlaceId,
+      terrain: room.terrain,
       description: room.description,
       response: room.inviteReplies?.find(reply => reply.userId === userId)?.response,
       host: await resolveName(deps.store, room.organiserId), memberCount: room.members.length,

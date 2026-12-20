@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DECISIONS, FLEXIBLE_ASPECTS, ORIGINS, PREVIEW_KINDS, PROFILE_AVATARS, ROOM_STATUSES, TRAVEL_STYLES } from './types';
+import { DECISIONS, FLEXIBLE_ASPECTS, ORIGINS, PREVIEW_KINDS, PROFILE_AVATARS, ROOM_STATUSES, TRAVEL_STYLES, TRIP_TERRAINS } from './types';
 import { isValidIsoDate } from './dates';
 import { MAX_BUDGET_PAISE } from './money';
 
@@ -22,8 +22,11 @@ const uniqueStrings = (min: number, max: number) =>
     .max(max)
     .refine((items) => new Set(items).size === items.length, 'Choose each option once');
 
+const PlaceIdSchema = z.string().trim().min(1).max(200);
+
 const preferenceFields = {
   origin: z.string().trim().min(1, 'Enter your departure city').max(100),
+  originPlaceId: PlaceIdSchema.optional(),
   earliestDeparture: IsoDateSchema,
   latestReturn: IsoDateSchema,
   budgetPaise: PaiseSchema,
@@ -46,7 +49,7 @@ function checkPreferenceWindow(value: WindowLike, ctx: z.RefinementCtx) {
 export const PreferenceSchema = z.object(preferenceFields).superRefine(checkPreferenceWindow);
 
 export const SavePreferenceSchema = z
-  .object({ expectedRevision: z.number().int().positive(), ...preferenceFields })
+  .object({ expectedRevision: z.number().int().positive(), ...preferenceFields, originPlaceId: PlaceIdSchema.nullish() })
   .superRefine(checkPreferenceWindow);
 
 export const CreateRoomSchema = z
@@ -56,11 +59,16 @@ export const CreateRoomSchema = z
     endDate: IsoDateSchema,
     size: z.number().int('Use a whole number').min(2, 'A trip needs at least 2 travellers').max(12, 'Up to 12 travellers'),
     destination: z.string().trim().min(1).max(60).optional(),
+    destinationPlaceId: PlaceIdSchema.optional(),
+    terrain: z.enum(TRIP_TERRAINS).optional(),
     description: z.string().trim().min(1).max(300).optional(),
     visibility: z.enum(['public', 'private']).default('private'),
     creationRequestId: z.string().trim().min(1).max(100),
   })
   .superRefine((value, ctx) => {
+    if (value.destinationPlaceId && !value.destination) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['destination'], message: 'Enter the selected destination' });
+    }
     if (value.endDate <= value.startDate) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['endDate'], message: 'End date must be after start date' });
     }
@@ -72,7 +80,8 @@ export const JoinApplicationSchema = z.object({
   message: z.string().trim().min(10, 'Tell the organiser a little about why you want to join').max(300, 'Keep it under 300 characters'),
   travelStyle: z.enum(TRAVEL_STYLES).optional(),
   origin: z.string().trim().min(1).max(60).optional(),
-});
+  originPlaceId: PlaceIdSchema.optional(),
+}).refine(value => !value.originPlaceId || value.origin, { path: ['origin'], message: 'Enter the selected departure city' });
 export const JoinRequestSchema = z.object({ application: JoinApplicationSchema });
 export const JoinRequestDecisionSchema = z.object({ decision: z.enum(['approve', 'decline']) });
 export const RoomRevisionSchema = z.object({ expectedRevision: z.number().int().positive() });

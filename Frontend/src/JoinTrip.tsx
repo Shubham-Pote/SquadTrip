@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Close, Link } from "./components/TripIcons";
 import { Postmark } from "./components/TravelKit";
 import type { InviteDetails, InviteReply } from "../../Shared/types";
-import { regionForDestination } from "./regions";
+import { regionForRoom } from "./regions";
 import { api, dates, readInvite } from "./home";
 import "./join.css";
 
@@ -57,7 +57,7 @@ export function JoinTrip({ onExit }: { onExit: (roomId?: string) => void }) {
     }
   }
 
-  const region = regionForDestination(preview?.destination);
+  const region = regionForRoom(undefined, preview?.destination, preview?.terrain);
   return <div className="join-screen">
     <main className="setup join-trip" data-region={region.id}>
       <header>

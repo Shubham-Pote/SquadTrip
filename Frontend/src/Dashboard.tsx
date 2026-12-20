@@ -3,7 +3,7 @@ import { ArrowUpRight, Bell, CircleCheck, Compass, MapPin, Plus, Ticket } from "
 import { ArrowRight, Calendar, Chevron, Luggage, Refresh, Squad } from "./components/TripIcons";
 import { Postmark, SplitFlap, TerrainAtlas } from "./components/TravelKit";
 import { tripStatus } from "./components/TripProgress";
-import { regionForDestination, routeCode } from "./regions";
+import { regionForDestination, regionForRoom, routeCode } from "./regions";
 import { useReveal, useSmoothScroll } from "./cinematic";
 import type { DevUserView, PublicTripOverview, RoomSummary } from "../../Shared/types";
 import { api, countdownLabel, dates, isOngoing } from "./home";
@@ -80,7 +80,7 @@ export function Dashboard({ user, path, enter, upcoming, past, actions, busy, re
   const featured = upcoming.find(trip => trip.confirmedTrip && isOngoing(trip.confirmedTrip.startDate, trip.confirmedTrip.endDate)) ?? upcoming[0];
   const travel = featured?.confirmedTrip ?? featured;
   const ongoing = !!featured && !!featured.confirmedTrip && !!travel && isOngoing(travel.startDate, travel.endDate);
-  const featuredRegion = regionForDestination(featured ? place(featured) : undefined);
+  const featuredRegion = regionForRoom(featured?.roomId, featured && place(featured), featured?.terrain);
   const groups = all ? [
     { title: "Upcoming", trips: upcoming.filter(t => t.confirmedTrip) },
     { title: "Planning", trips: upcoming.filter(t => !t.confirmedTrip) },
@@ -172,7 +172,7 @@ export function Dashboard({ user, path, enter, upcoming, past, actions, busy, re
       {groups.map(({ title, trips }) => !trips.length ? null : <section className="trip-list" key={title} data-reveal-item>
         <div className="section-title"><h2>{title}</h2>{!all && <button onClick={() => enter("/trips")}>View all <ArrowRight size={17}/></button>}</div>
         {trips.map(trip => {
-          const region = regionForDestination(place(trip));
+          const region = regionForRoom(trip.roomId, place(trip), trip.terrain);
           return <button className="trip" key={trip.roomId} data-region={region.id} onClick={() => enter(`/rooms/${trip.roomId}`)}>
             <span className="thumb" data-destination={place(trip).toLowerCase()} aria-hidden="true"/>
             <span className="identity"><strong>{trip.name}</strong><span><Calendar size={15}/>{tripDates(trip)}</span></span>

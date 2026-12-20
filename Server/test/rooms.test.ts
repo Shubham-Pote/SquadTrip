@@ -145,6 +145,27 @@ describe('02 create a room', () => {
     expect((await call(app, owner, 'POST', '/rooms', { ...baseBody, creationRequestId: 'bad-visibility', visibility: 'everyone' })).status).toBe(400);
   });
 
+  test('destination selection and terrain survive retries, listings and invite previews', async () => {
+    const { app } = makeTestApp();
+    const owner = await signIn(app, 'rahul');
+    const guest = await signIn(app, 'sneha');
+    const location = { destination: 'Mussoorie', destinationPlaceId: 'in:mussoorie', terrain: 'snow' };
+    const body = { ...baseBody, ...location, visibility: 'public' };
+    const created = await call(app, owner, 'POST', '/rooms', body);
+    expect(created.status).toBe(201);
+    const { roomId } = created.data;
+    expect((await call(app, owner, 'POST', '/rooms', body)).status).toBe(200);
+    for (const change of [{ terrain: 'cloud' }, { destinationPlaceId: 'another-place' }]) {
+      expect((await call(app, owner, 'POST', '/rooms', { ...body, ...change })).status).toBe(409);
+    }
+    expect(await getRoom(app, owner, roomId)).toMatchObject(location);
+    expect((await call(app, owner, 'GET', '/rooms')).data.rooms[0]).toMatchObject(location);
+    expect((await call(app, guest, 'GET', '/rooms/public')).data.trips[0]).toMatchObject(location);
+    expect((await call(app, guest, 'GET', `/rooms/public/${roomId}`)).data).toMatchObject(location);
+    const secret = await issueInvite(app, owner, roomId);
+    expect((await call(app, guest, 'POST', `/rooms/${roomId}/invite-preview`, { secret, details: true })).data).toMatchObject(location);
+  });
+
   test('the same creationRequestId from another organiser creates a separate room', async () => {
     const { app } = makeTestApp();
     const rahul = await signIn(app, 'rahul');
@@ -206,6 +227,8 @@ describe('02 create a room', () => {
       { ...baseBody, endDate: '2026-12-24' },
       { ...baseBody, startDate: '2026-12-01', endDate: '2026-12-30' },
       { ...baseBody, creationRequestId: '' },
+      { ...baseBody, terrain: 'invalid' },
+      { ...baseBody, destination: undefined, destinationPlaceId: 'orphan' },
     ];
     for (const body of cases) {
       const res = await call(app, token, 'POST', '/rooms', body);

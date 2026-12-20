@@ -29,6 +29,7 @@ export const FLEXIBLE_ASPECTS = ['dates', 'destination', 'stay', 'transport', 'b
 
 export type Preference = {
   origin: string;
+  originPlaceId?: string;
   earliestDeparture: string; // YYYY-MM-DD
   latestReturn: string; // YYYY-MM-DD
   budgetPaise: Paise; // > 0
@@ -106,18 +107,24 @@ export type Agreement = {
 export type TripEvent = { at: string; type: string; actorId?: string; summary: string };
 
 export type TripVisibility = 'public' | 'private';
-export type JoinApplication = { message: string; travelStyle?: TravelStyle; origin?: string };
+export type JoinApplication = { message: string; travelStyle?: TravelStyle; origin?: string; originPlaceId?: string };
 export type JoinRequest = { userId: string; status: 'pending' | 'declined'; requestedAt: string; application?: JoinApplication };
 export type JoinRequestView = DevUserView & { requestedAt: string; application?: JoinApplication };
 
-export type Room = {
+export const TRIP_TERRAINS = ['snow', 'dune', 'backwater', 'cloud', 'open'] as const;
+type TripDestination = {
+  destination?: string; // organiser's optional hint, shown in the UI
+  destinationPlaceId?: string;
+  terrain?: (typeof TRIP_TERRAINS)[number];
+};
+
+export type Room = TripDestination & {
   roomId: string; // opaque, derived from organiserId + creationRequestId
   name: string;
   organiserId: string;
   startDate: string;
   endDate: string;
   size: number; // traveller slots; shrinks by one when a member leaves so a seat never reopens
-  destination?: string; // organiser's optional hint, shown in the UI
   description?: string;
   visibility?: TripVisibility; // older stored rooms default to private
   members: string[]; // active member IDs, organiser first
@@ -263,7 +270,7 @@ export type AgreementSharedView = {
   acceptedRevision: number;
 };
 
-export type RoomView = {
+export type RoomView = TripDestination & {
   description?: string;
   inviteReplies?: (InviteReply & { name: string })[];
   visibility: TripVisibility;
@@ -273,7 +280,6 @@ export type RoomView = {
   startDate: string;
   endDate: string;
   size: number;
-  destination?: string;
   memberCount: number;
   replyCount: number;
   status: RoomStatus;
@@ -294,7 +300,7 @@ export type RoomView = {
   updatedAt: string;
 };
 
-export type RoomSummary = {
+export type RoomSummary = TripDestination & {
   latestEvent?: Pick<TripEvent, 'at' | 'summary'>;
   hasReplied: boolean;
   hasVoted: boolean;
@@ -309,13 +315,12 @@ export type RoomSummary = {
   replyCount: number;
   status: RoomStatus;
   revision: number;
-  destination?: string;
   confirmedTrip?: Omit<CompletedTrip, 'roomId' | 'name' | 'destinationName'>;
   role: 'organiser' | 'member';
   updatedAt: string;
 };
 
-export type PublicTrip = Pick<RoomSummary, 'roomId' | 'name' | 'startDate' | 'endDate' | 'destination' | 'size' | 'memberCount'>;
+export type PublicTrip = TripDestination & Pick<RoomSummary, 'roomId' | 'name' | 'startDate' | 'endDate' | 'size' | 'memberCount'>;
 export type PublicTripOverview = PublicTrip & {
   description?: string;
   organiser: DevUserView;

@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import { SavePreferenceSchema } from '../../../Shared/schemas';
+import { catalogueOrigin } from '../../../Shared/locations';
 import type { Preference } from '../../../Shared/types';
 import { rebuildCandidate } from '../algorithms/planner';
 import type { AppDeps, AppEnv } from '../context';
@@ -83,8 +84,12 @@ export function registerPreferenceRoutes(api: Hono<AppEnv>, deps: AppDeps): void
       const flexibleAspects = body.flexibleAspects ?? previous?.flexibleAspects;
       if (travelStyle) preference.travelStyle = travelStyle;
       if (flexibleAspects) preference.flexibleAspects = [...flexibleAspects].sort();
-      const { sharePersona, ...previousAnswers } = previous ?? {};
-      const changed = !previous || JSON.stringify(previousAnswers) !== JSON.stringify(preference);
+      const { sharePersona, originPlaceId, ...previousAnswers } = previous ?? {};
+      // Older clients omit IDs. Explicit null switches back to a manually entered city.
+      const nextId = body.originPlaceId === undefined && previous?.origin === body.origin ? originPlaceId : body.originPlaceId;
+      const changed = !previous || JSON.stringify(previousAnswers) !== JSON.stringify(preference) ||
+        catalogueOrigin(previous.origin, originPlaceId) !== catalogueOrigin(body.origin, nextId);
+      if (nextId) preference.originPlaceId = nextId;
       if (body.sharePersona ?? sharePersona) preference.sharePersona = true;
       draft.answers[userId] = preference;
 

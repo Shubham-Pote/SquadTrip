@@ -9,6 +9,7 @@ import { registerAccountRoutes } from './routes/accounts';
 import { registerDevRoutes } from './routes/dev';
 import { registerInviteRoutes } from './routes/invites';
 import { registerLeaveRoutes } from './routes/leave';
+import { registerLocationRoutes } from './routes/locations';
 import { registerMeRoutes } from './routes/me';
 import { registerPreferenceRoutes } from './routes/preferences';
 import { registerPreviewRoutes } from './routes/preview';
@@ -135,6 +136,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
   api.use('*', requireAuth(deps));
   registerMeRoutes(api, deps);
   registerRoomRoutes(api, deps);
+  registerLocationRoutes(api);
   registerInviteRoutes(api, deps);
   registerPreferenceRoutes(api, deps);
   registerPreviewRoutes(api, deps);

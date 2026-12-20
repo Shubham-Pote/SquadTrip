@@ -3,7 +3,9 @@ import { ArrowLeft, ArrowRight, Calendar, Check, Chevron, Lock, Pencil } from ".
 import { Backpack, BedDouble, Bus, Camera, Coffee, Compass, HeartPulse, IndianRupee, MapPin, Moon, Mountain, Music, Palmtree, Plane, ShoppingBag, TrainFront, Wallet, Waves } from "lucide-react";
 import { DayPicker, type DateRange } from "react-day-picker";
 import { FIRM_NEEDS, interestLabel } from "../../Data/packages";
-import { FLEXIBLE_ASPECTS, type Preference, type RoomView } from "../../Shared/types";
+import { FLEXIBLE_ASPECTS, ORIGINS, type Preference, type RoomView } from "../../Shared/types";
+import { LocationInput } from "./LocationInput";
+import { catalogueOrigin } from "../../Shared/locations";
 import { personaFor } from "../../Shared/personas";
 import { formatPaise, parseRupeesToPaise, paiseToRupeeInput } from "../../Shared/money";
 import { dates, isoDay } from "./home";
@@ -78,6 +80,8 @@ export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep,
   const [step, setStep] = useState(editStep ?? 0);
   const editing = editStep !== undefined;
   const [origin, setOrigin] = useState(saved?.origin ?? "");
+  const [originPlaceId, setOriginPlaceId] = useState(saved?.originPlaceId);
+  const covered = catalogueOrigin(origin.trim(), originPlaceId);
   const [budget, setBudget] = useState(saved ? paiseToRupeeInput(saved.budgetPaise) : "");
   const [interests, setInterests] = useState(saved?.interests ?? []);
   const [style, setStyle] = useState<Preference["travelStyle"]>(saved?.travelStyle);
@@ -96,7 +100,7 @@ export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep,
     event.preventDefault();
     if (busy || !valid) return;
     if (!editing && step < questions.length - 1) setStep(step + 1);
-    else if (origin.trim() && paise !== null && interests.length && validDates) await onSave({ origin: origin.trim(), budgetPaise: paise, interests, travelStyle: style, sharePersona, flexibleAspects: editing && step !== 4 ? saved?.flexibleAspects : flexible, earliestDeparture: from, latestReturn: to, firmNeeds: needs });
+    else if (origin.trim() && paise !== null && interests.length && validDates) await onSave({ origin: origin.trim(), originPlaceId, budgetPaise: paise, interests, travelStyle: style, sharePersona, flexibleAspects: editing && step !== 4 ? saved?.flexibleAspects : flexible, earliestDeparture: from, latestReturn: to, firmNeeds: needs });
   }
 
   return <form className="room-quiz" onSubmit={next}>
@@ -106,9 +110,12 @@ export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep,
     <div key={step} className="quiz-question" data-step={step}>
       {!editing && <p className="quiz-number">Question {step + 1} of {questions.length}</p>}
       <h2>{heading[0]}</h2><p>{heading[1]}</p>
-      {step === 0 && <div className="quiz-city"><label htmlFor="departure-city">Your departure city</label><div className="quiz-city-input"><MapPin size={26}/><input id="departure-city" value={origin} onChange={event => setOrigin(event.target.value)} autoComplete="address-level2" maxLength={100} placeholder="Type your departure city"/></div>
-        <div className="quiz-city-suggestions" aria-label="Suggested cities">{["Pune", "Mumbai", "Delhi"].map(city => <Answer compact key={city} selected={origin.toLowerCase() === city.toLowerCase()} onClick={() => setOrigin(city)}>{city}</Answer>)}</div>
-        <p className="quiz-caption">Sample routes currently depart from Pune, Mumbai and Delhi.</p>
+      {step === 0 && <div className="quiz-city"><label htmlFor="departure-city">Your departure city</label><div className="quiz-city-input"><MapPin size={26}/>
+        <LocationInput id="departure-city" placeholder="Type your departure city" maxLength={100} fallback={ORIGINS}
+          value={origin} onChange={(name, place) => { setOrigin(name); setOriginPlaceId(place?.id); }} describedBy="route-coverage"/>
+        </div>
+        <div className="quiz-city-suggestions" aria-label="Suggested cities">{ORIGINS.map(city => <Answer compact key={city} selected={origin.toLowerCase() === city.toLowerCase()} onClick={() => { setOrigin(city); setOriginPlaceId(undefined); }}>{city}</Answer>)}</div>
+        <p id="route-coverage" className="quiz-caption" role="status">{origin.trim() && !covered ? "You can save this city, but sample routes are unavailable from here. " : ""}Sample routes currently depart from Pune, Mumbai and Delhi.</p>
       </div>}
       {step === 1 && <><div className="quiz-answers four">{[5000, 10000, 15000, 20000].map((amount, i) => <Answer key={amount} selected={budget === String(amount)} onClick={() => setBudget(String(amount))}>
         <span className="answer-icon" data-tone={i}><Wallet size={29}/></span><strong>₹{amount.toLocaleString("en-IN")}</strong>

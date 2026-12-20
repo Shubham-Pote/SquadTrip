@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Compass, Globe2, MapPin, Route, UserPlus, Users } from "lucide-react";
-import { TRAVEL_STYLES, TRAVEL_STYLE_LABELS, type JoinApplication, type PublicTripOverview, type TravelStyle } from "../../Shared/types";
+import { ORIGINS, TRAVEL_STYLES, TRAVEL_STYLE_LABELS, type JoinApplication, type PublicTripOverview, type TravelStyle } from "../../Shared/types";
+import { LocationInput } from "./LocationInput";
 import { ArrowLeft, ArrowRight, Calendar, Check, Close, Refresh, Search, Squad } from "./components/TripIcons";
 import { Postmark, TerrainIcon } from "./components/TravelKit";
 import { TripProgress, tripStatus } from "./components/TripProgress";
-import { TERRAINS, regionForDestination, routeCode, type TerrainId } from "./regions";
+import { TERRAINS, regionForRoom, routeCode, type TerrainId } from "./regions";
 import { useReveal, useSmoothScroll } from "./cinematic";
 import { useAutoRefresh } from "./useAutoRefresh";
 import { api, dates } from "./home";
@@ -26,7 +27,7 @@ function availability(trip: PublicTripOverview) {
 
 function PublicTripCard({ trip, onOpen }: { trip: PublicTripOverview; onOpen: () => void }) {
   const seats = Math.max(0, trip.size - trip.memberCount);
-  const region = regionForDestination(trip.destination);
+  const region = regionForRoom(trip.roomId, trip.destination, trip.terrain);
   return <button className="discover-trip-card" data-region={region.id} data-reveal-item onClick={onOpen}>
     <div className="discover-card-art" data-destination={trip.destination?.toLowerCase()}>
       <Postmark region={region.id} label={trip.destination || "Open"} detail={region.stampWord} className="card-postmark"/>
@@ -51,6 +52,7 @@ function JoinApplicationDialog({ trip, busy, open, onOpenChange, onAsk }: {
 }) {
   const [message, setMessage] = useState("");
   const [origin, setOrigin] = useState("");
+  const [originPlaceId, setOriginPlaceId] = useState<string>();
   const [style, setStyle] = useState<TravelStyle | "">("");
   const [formError, setFormError] = useState("");
   const [sending, setSending] = useState(false);
@@ -61,10 +63,10 @@ function JoinApplicationDialog({ trip, busy, open, onOpenChange, onAsk }: {
     if (sending || busy || trimmed.length < 10) return;
     setSending(true);
     setFormError("");
-    const error = await onAsk({ message: trimmed, ...(style ? { travelStyle: style } : {}), ...(origin.trim() ? { origin: origin.trim() } : {}) });
+    const error = await onAsk({ message: trimmed, ...(style ? { travelStyle: style } : {}), ...(origin.trim() ? { origin: origin.trim(), originPlaceId } : {}) });
     setSending(false);
     if (error) setFormError(error);
-    else { setMessage(""); setOrigin(""); setStyle(""); onOpenChange(false); }
+    else { setMessage(""); setOrigin(""); setOriginPlaceId(undefined); setStyle(""); onOpenChange(false); }
   }
 
   return <Dialog.Root open={open} onOpenChange={next => { if (!sending) { setFormError(""); onOpenChange(next); } }}>
@@ -87,9 +89,10 @@ function JoinApplicationDialog({ trip, busy, open, onOpenChange, onAsk }: {
                 {TRAVEL_STYLES.map(value => <option key={value} value={value}>{TRAVEL_STYLE_LABELS[value]}</option>)}
               </select>
             </label>
-            <label>Leaving from
-              <input value={origin} onChange={e => setOrigin(e.target.value)} maxLength={60} placeholder="e.g. Pune"/>
-            </label>
+            <div><label htmlFor="application-origin">Leaving from</label>
+              <LocationInput id="application-origin" value={origin} fallback={ORIGINS} maxLength={60} placeholder="e.g. Pune"
+                onChange={(name, place) => { setOrigin(name); setOriginPlaceId(place?.id); }}/>
+            </div>
           </div>
           {formError && <p role="alert">{formError}</p>}
           <div className="room-button-row">
@@ -110,7 +113,7 @@ function PublicTripDetails({ trip, busy, onAsk, onRefresh, onMemberRoom }: {
   const canAsk = trip.acceptingRequests && trip.requestStatus === "none" && !trip.joined;
   const progress = Math.round(100 * trip.replyCount / Math.max(1, trip.memberCount));
   const remaining = Math.max(0, trip.size - trip.memberCount);
-  const region = regionForDestination(trip.destination);
+  const region = regionForRoom(trip.roomId, trip.destination, trip.terrain);
   return <>
     <section className="room-hero discover-detail-hero" aria-label="Trip overview">
       <Postmark region={region.id} label={trip.destination || "Open"} detail={region.stampWord} className="detail-postmark"/>
@@ -181,9 +184,9 @@ export function FindTrips({ tripId, onBack, onSelect, onMemberRoom }: { tripId?:
   useEffect(() => { void run(load); }, [tripId]);
   const warning = useAutoRefresh(!busy && !error, load);
   const filtered = trips.filter(item =>
-    (terrain === "all" || regionForDestination(item.destination).id === terrain) &&
+    (terrain === "all" || regionForRoom(item.roomId, item.destination, item.terrain).id === terrain) &&
     [item.name, item.destination, item.organiser.name].some(value => value?.toLowerCase().includes(query.trim().toLowerCase())));
-  const activeRegion = trip ? regionForDestination(trip.destination).id : terrain === "all" ? "open" : terrain;
+  const activeRegion = trip ? regionForRoom(trip.roomId, trip.destination, trip.terrain).id : terrain === "all" ? "open" : terrain;
   const hasFilters = !!query.trim() || terrain !== "all";
 
   useSmoothScroll(!tripId);

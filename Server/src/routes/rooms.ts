@@ -20,9 +20,9 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       const hosts = await resolveMemberIdentities(deps.store, [...new Set(rooms.map(room => room.organiserId))]);
       return c.json({ trips: rooms.map(room => projectPublicTrip(room, c.get('userId'), hosts[room.organiserId])) });
     }
-    const trips: PublicTrip[] = rooms.map(({ roomId, name, startDate, endDate, destination, size, members }) => ({
-        roomId, name, startDate, endDate, destination, size, memberCount: members.length,
-      }));
+    const trips: PublicTrip[] = rooms.map(({ roomId, name, startDate, endDate, destination, destinationPlaceId, terrain, size, members }) => ({
+      roomId, name, startDate, endDate, destination, destinationPlaceId, terrain, size, memberCount: members.length,
+    }));
     c.header('Cache-Control', 'no-store');
     return c.json({ trips });
   });
@@ -114,6 +114,8 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       endDate: body.endDate,
       size: body.size,
       destination,
+      destinationPlaceId: body.destinationPlaceId,
+      terrain: body.terrain,
       description: body.description,
       visibility: body.visibility,
       members: [userId],
@@ -142,6 +144,8 @@ export function registerRoomRoutes(api: Hono<AppEnv>, deps: AppDeps): void {
       existing.endDate === room.endDate &&
       existing.size === room.size &&
       (existing.visibility ?? 'private') === body.visibility &&
+      existing.destinationPlaceId === body.destinationPlaceId &&
+      existing.terrain === body.terrain &&
       (existing.destination ?? undefined) === destination;
     if (!sameRequest) {
       throw new AppError(409, 'creation_conflict', 'That creation request was already used for a different trip.');
