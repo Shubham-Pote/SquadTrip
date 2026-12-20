@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Chevron, Calendar, Close, Globe, Lock, Minus, Plus, Squad } from "./components/TripIcons";
 import { Postmark, TerrainIcon } from "./components/TravelKit";
 import { LocationInput } from "./LocationInput";
+import { artworkPosition, destinationArtwork } from "./destinationArtwork";
 import type { LocationResult } from "../../Shared/locations";
 import { motion, useReducedMotion } from "motion/react";
 import NumberFlow from "@number-flow/react";
@@ -13,27 +14,24 @@ import { api, indiaDay, isoDay, nextWeekend } from "./home";
 import "react-day-picker/style.css";
 import "./create.css";
 
-// Artwork order in destinations.png
-const posters = ["", "mussoorie", "rishikesh", "jaipur", "manali", "goa"];
 const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const artwork = (index: number) => ({
-  backgroundPosition: `${index % 3 * 50}% ${index < 3 ? 0 : 100}%`,
-});
 
 export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: string) => void; initialDestination?: string}) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [destination, setDestination] = useState(initialDestination ?? "");
   const [place, setPlace] = useState<LocationResult>();
+  const [previewPlace, setPreviewPlace] = useState<LocationResult>();
   const [terrainOverride, setTerrainOverride] = useState<TerrainId>();
   const [places, setPlaces] = useState<string[]>([]);
   const query = destination.trim().toLowerCase();
-  const choice = Math.max(0, posters.indexOf(query));
   const autoRegion = place ? REGIONS[place.terrain ?? "open"] : regionForDestination(destination);
   const activeRegion = terrainOverride ? REGIONS[terrainOverride] : autoRegion;
+  const artwork = destinationArtwork(destination, place ?? previewPlace, activeRegion.id);
   function changeDestination(name: string, selected?: LocationResult) {
     setDestination(name);
     setPlace(selected);
+    setPreviewPlace(undefined);
     setTerrainOverride(undefined);
   }
   const today = new Date(indiaDay.format(new Date()) + "T00:00:00");
@@ -91,8 +89,8 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
     <div className="setup-body">
       <div className="poster" data-region={activeRegion.id}>
         <div className="poster-window">
-          <motion.div className="painting" key={choice} style={choice ? artwork(choice) : undefined}
-            data-default={choice === 0}
+          <motion.div className="painting" key={`${artwork.atlas}-${artwork.cell}`} style={artworkPosition(artwork)}
+            data-atlas={artwork.atlas} aria-hidden="true"
             initial={reduced ? false : {opacity: .5, scale: 1.03}}
             animate={{opacity: 1, scale: 1}} transition={{duration: .32}}/>
           <Postmark region={activeRegion.id} label={destination.trim() || "Next stop"} detail={routeCode(destination)} className="poster-postmark"/>
@@ -102,6 +100,7 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
           <strong title={name}>{name.trim() || "Your next trip"}</strong>
           <span><Calendar size={15}/>{dates || (destination.trim() || "Destination open")}</span>
           <span><Squad size={16}/> {size || "–"} {visibility === "private" ? <Lock size={15}/> : <Globe size={15}/>}</span>
+          {artwork.inspiration && <small className="poster-artwork-caption">Inspired by {artwork.inspiration}</small>}
         </div>
         <div className="poster-stub" aria-hidden="true">
           <span>ROUTE · {routeCode(destination)}</span>
@@ -121,9 +120,12 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
           </label>
           <div className="places">
             <label htmlFor="destination">Destination <span>optional</span></label>
-            <LocationInput id="destination" value={destination} onChange={changeDestination} maxLength={60}
+            <LocationInput id="destination" value={destination} onChange={changeDestination} onPreview={setPreviewPlace} maxLength={60}
               placeholder="Search destinations" fallback={places} describedBy="destination-help"
-              artwork={name => <span className="place-art" style={artwork(Math.max(0, posters.indexOf(name.toLowerCase())))}/>}/>
+              artwork={(name, location) => {
+                const art = destinationArtwork(name, location);
+                return <span className="place-art" data-atlas={art.atlas} style={artworkPosition(art)} aria-hidden="true"/>;
+              }}/>
             <p id="destination-help">{place ? [place.district, place.state].filter(Boolean).join(", ") :
               query ? "Your group can still choose another destination." : "Leave blank to decide together."}</p>
           </div>

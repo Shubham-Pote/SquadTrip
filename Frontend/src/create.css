@@ -58,7 +58,15 @@
   background-size:300% 200%;
   height:100%;
 }
-.painting[data-default="true"]{background:url("./trip-planning.png") center/cover}
+.painting[data-atlas="default"],.place-art[data-atlas="default"]{background:url("./trip-planning.png") center/cover}
+.painting[data-atlas="north"],.place-art[data-atlas="north"]{background-image:url("./destination-regions-north.webp");background-size:300% 300%}
+.painting[data-atlas="south"],.place-art[data-atlas="south"]{background-image:url("./destination-regions-south.webp");background-size:300% 300%}
+.painting:not([data-atlas="default"]){position:absolute;top:50%;translate:0 -50%;width:100%;height:auto;min-height:100%;aspect-ratio:4/5}
+.painting[data-atlas="north"]{aspect-ratio:5/6}
+.painting[data-atlas="south"]{aspect-ratio:8/9}
+.poster-artwork-caption{
+  grid-column:1/-1;min-width:0;font:500 11px/1.35 DM,sans-serif;overflow-wrap:anywhere;
+}
 .poster-title{
   display:grid;
   grid-template-columns:1fr auto;
@@ -127,7 +135,7 @@
 }
 .search-box li{display:flex;align-items:center;gap:12px;padding:7px 10px;cursor:pointer;border-radius:8px}
 .search-box .highlight{background:#493b50}
-.place-art{width:32px;height:32px;border-radius:50%}
+.place-art{width:32px;height:32px;border-radius:50%;flex-shrink:0}
 .options label:has(:checked){color:var(--accent)}
 .setup p{margin:0;color:var(--muted);font-size:14px;line-height:1.4}
 .setup p[role=alert]{color:#ffadab}

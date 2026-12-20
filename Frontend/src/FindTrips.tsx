@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Compass, Globe2, MapPin, Route, UserPlus, Users } from "lucide-react";
-import { ORIGINS, TRAVEL_STYLES, TRAVEL_STYLE_LABELS, type JoinApplication, type PublicTripOverview, type TravelStyle } from "../../Shared/types";
+import { TRAVEL_STYLES, TRAVEL_STYLE_LABELS, type JoinApplication, type PublicTripOverview, type TravelStyle } from "../../Shared/types";
+import { DEPARTURE_SUGGESTIONS } from "../../Shared/locations";
 import { LocationInput } from "./LocationInput";
 import { ArrowLeft, ArrowRight, Calendar, Check, Close, Refresh, Search, Squad } from "./components/TripIcons";
 import { Postmark, TerrainIcon } from "./components/TravelKit";
@@ -90,7 +91,7 @@ function JoinApplicationDialog({ trip, busy, open, onOpenChange, onAsk }: {
               </select>
             </label>
             <div><label htmlFor="application-origin">Leaving from</label>
-              <LocationInput id="application-origin" value={origin} fallback={ORIGINS} maxLength={60} placeholder="e.g. Pune"
+              <LocationInput id="application-origin" value={origin} fallback={Object.keys(DEPARTURE_SUGGESTIONS)} maxLength={60} placeholder="e.g. Pune"
                 onChange={(name, place) => { setOrigin(name); setOriginPlaceId(place?.id); }}/>
             </div>
           </div>

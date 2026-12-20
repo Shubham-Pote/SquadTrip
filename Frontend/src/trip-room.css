@@ -173,8 +173,8 @@
 .quiz-city-input input { background: transparent; border: 0; font-size: 19px; padding: 12px 0; }
 .quiz-city-input:focus-within { border-color: var(--accent); }
 .quiz-city-input input:focus-visible { outline: none; }
-.quiz-city-suggestions { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-top: 18px; }
-.room-quiz-screen .quiz-city-suggestions .room-answer.compact { min-height: 52px; box-shadow: 0 3px #1d1828; }
+.quiz-city-suggestions { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 14px; }
+.room-quiz-screen .quiz-city-suggestions .room-answer.compact { min-height: 44px; padding-inline: 30px 8px; font-size: 13px; overflow-wrap: anywhere; box-shadow: 0 3px #1d1828; }
 .room-quiz-screen .room-answer.compact { background: #373047; box-shadow: 0 3px #1d1828; }
 .room-quiz-screen .quiz-footer { margin-top: 26px; }
 .room-preference-summary { max-width: 1040px; margin-inline: auto; }

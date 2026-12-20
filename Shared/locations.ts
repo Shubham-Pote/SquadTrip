@@ -17,6 +17,19 @@ const routePlaceIds: Record<Origin, string> = {
   Delhi: "geonames:1273294",
 };
 
+export const DEPARTURE_SUGGESTIONS = {
+  ...routePlaceIds,
+  Bengaluru: "geonames:1277333",
+  Hyderabad: "geonames:1269843",
+  Chennai: "geonames:1264527",
+  Kolkata: "geonames:1275004",
+  Ahmedabad: "geonames:1279233",
+  Kochi: "geonames:1273874",
+  Lucknow: "geonames:1264733",
+  Jaipur: "geonames:1269515",
+  Nagpur: "geonames:1262180",
+} as const;
+
 export function catalogueOrigin(name: string, placeId?: string | null): Origin | undefined {
   return ORIGINS.find(origin => origin.toLowerCase() === name.trim().toLowerCase()
     && (!placeId || routePlaceIds[origin] === placeId));

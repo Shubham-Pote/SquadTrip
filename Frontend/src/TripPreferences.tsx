@@ -3,9 +3,9 @@ import { ArrowLeft, ArrowRight, Calendar, Check, Chevron, Lock, Pencil } from ".
 import { Backpack, BedDouble, Bus, Camera, Coffee, Compass, HeartPulse, IndianRupee, MapPin, Moon, Mountain, Music, Palmtree, Plane, ShoppingBag, TrainFront, Wallet, Waves } from "lucide-react";
 import { DayPicker, type DateRange } from "react-day-picker";
 import { FIRM_NEEDS, interestLabel } from "../../Data/packages";
-import { FLEXIBLE_ASPECTS, ORIGINS, type Preference, type RoomView } from "../../Shared/types";
+import { FLEXIBLE_ASPECTS, type Preference, type RoomView } from "../../Shared/types";
 import { LocationInput } from "./LocationInput";
-import { catalogueOrigin } from "../../Shared/locations";
+import { catalogueOrigin, DEPARTURE_SUGGESTIONS } from "../../Shared/locations";
 import { personaFor } from "../../Shared/personas";
 import { formatPaise, parseRupeesToPaise, paiseToRupeeInput } from "../../Shared/money";
 import { dates, isoDay } from "./home";
@@ -111,10 +111,11 @@ export function TripPreferences({ room, saved, onSave, busy, onCancel, editStep,
       {!editing && <p className="quiz-number">Question {step + 1} of {questions.length}</p>}
       <h2>{heading[0]}</h2><p>{heading[1]}</p>
       {step === 0 && <div className="quiz-city"><label htmlFor="departure-city">Your departure city</label><div className="quiz-city-input"><MapPin size={26}/>
-        <LocationInput id="departure-city" placeholder="Type your departure city" maxLength={100} fallback={ORIGINS}
+        <LocationInput id="departure-city" placeholder="Type your departure city" maxLength={100} fallback={Object.keys(DEPARTURE_SUGGESTIONS)}
           value={origin} onChange={(name, place) => { setOrigin(name); setOriginPlaceId(place?.id); }} describedBy="route-coverage"/>
         </div>
-        <div className="quiz-city-suggestions" aria-label="Suggested cities">{ORIGINS.map(city => <Answer compact key={city} selected={origin.toLowerCase() === city.toLowerCase()} onClick={() => { setOrigin(city); setOriginPlaceId(undefined); }}>{city}</Answer>)}</div>
+        <div className="quiz-city-suggestions" role="group" aria-label="Suggested cities">{Object.entries(DEPARTURE_SUGGESTIONS).map(([city, id]) =>
+          <Answer compact key={city} selected={origin.trim().toLowerCase() === city.toLowerCase() && (!originPlaceId || originPlaceId === id)} onClick={() => { setOrigin(city); setOriginPlaceId(id); }}>{city}</Answer>)}</div>
         <p id="route-coverage" className="quiz-caption" role="status">{origin.trim() && !covered ? "You can save this city, but sample routes are unavailable from here. " : ""}Sample routes currently depart from Pune, Mumbai and Delhi.</p>
       </div>}
       {step === 1 && <><div className="quiz-answers four">{[5000, 10000, 15000, 20000].map((amount, i) => <Answer key={amount} selected={budget === String(amount)} onClick={() => setBudget(String(amount))}>
