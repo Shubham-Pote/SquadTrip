@@ -88,6 +88,7 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
   const roomReturn = useRef<{ tab: Tab; y: number } | undefined>(undefined);
   const pendingReturnTab = useRef<Tab | undefined>(undefined);
   const previousPage = useRef(page);
+  const inviteCard = useRef<HTMLElement>(null);
   const path = "/rooms/" + encodeURIComponent(roomId);
 
   function loseAccess() {
@@ -237,6 +238,14 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
       await load();
     });
   }
+  function openInviteTools() {
+    setTab("squad");
+    requestAnimationFrame(() => {
+      inviteCard.current?.focus({ preventScroll: true });
+      inviteCard.current?.scrollIntoView({ block: "center" });
+    });
+  }
+
   async function generateInvite() {
     setIssued(await api<InviteResponse>(path + "/invites", {}));
     setCopied(false);
@@ -270,8 +279,17 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
   }, [room?.status]);
 
   function deleteTrip() {
-    if (!room) return;
-    setConfirmation({ title: `Delete ${room.name}?`, description: "This permanently removes the trip, its plans and member preferences for everyone.", label: "Delete trip", destructive: true, action: async () => { await api(path, { expectedRevision: room.revision }, "DELETE"); onClose(); } });
+    if (!room?.isOrganiser) return;
+    setConfirmation({
+      title: `Delete ${room.name}?`,
+      description: "This permanently removes the trip, its plans and member preferences for everyone.",
+      label: "Delete trip",
+      destructive: true,
+      action: async () => {
+        await api(path, { expectedRevision: room.revision }, "DELETE");
+        onHome();
+      },
+    });
   }
 
   if (accessLost) return <TripPageUnavailable onHome={onHome} onExplore={onExplore}/>;
@@ -302,7 +320,7 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
 
   return <main className="trip-room" data-region={region.id}>
     <RegionAmbient/>
-    <header className="room-header"><button className="room-back" onClick={onClose}><ArrowLeft size={18}/> Back</button><span>TRIP ROOM · {region.stampWord}</span></header>
+    <header className="room-header"><button className="room-back" onClick={onClose}><ArrowLeft size={18}/> Back</button><span>{room?.visibility === "public" ? "PUBLIC TRIP" : "TRIP ROOM"} · {region.stampWord}</span></header>
     {!room || !me || !travel || !action ? <div className="room-loading" aria-live="polite">{error ? <><p role="alert">{error}</p><button className="room-primary" onClick={() => run(() => load())}>Retry</button></> : "Opening your trip…"}</div> : <>
       <section className="room-hero" aria-label="Trip overview">
         <Postmark region={region.id} label={place} detail={routeCode(place)} className="hero-postmark"/>
@@ -311,7 +329,8 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
           <div className="room-meta"><span><Calendar size={18}/>{dates.formatRange(new Date(travel.startDate), new Date(travel.endDate))}</span><span><Clock3 size={18}/>{countdownLabel(travel.startDate, travel.endDate)}</span><span><Squad size={19}/>{room.memberCount} of {room.size} travellers</span><span className="room-state" data-status={room.status}>{tripStatus(room)}</span></div>
         </div>
         <div className="room-hero-actions">
-          {canInvite && tab !== "squad" && tab !== "overview" && !editing && <button className="room-secondary" onClick={() => setTab("squad")}><UserPlus size={18}/> Invite friends</button>}
+          {canInvite && <button className="room-secondary" disabled={busy || editing} onClick={openInviteTools}><UserPlus size={18}/> Invite</button>}
+          {room.isOrganiser && <button className="room-delete" disabled={busy || editing} onClick={deleteTrip}><Trash2 size={17}/> Delete trip</button>}
           <button className="room-icon-button" aria-label="Refresh trip" title="Refresh trip" disabled={busy || editing} onClick={() => run(() => load())}><Refresh size={21}/></button>
         </div>
       </section>
@@ -355,11 +374,8 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
             {room.inviteReplies.map(reply => <p key={reply.userId}>{reply.name} · {reply.response === "maybe" ? "Maybe" : "Can't make it"}</p>)}
             <small>Visible only to you. No seats reserved.</small>
           </section>}
-          {room.isOrganiser && <details className="room-settings"><summary>Trip settings</summary>
-            <button className="room-delete" disabled={busy} onClick={deleteTrip}><Trash2 size={17}/> Delete trip</button>
-          </details>}
         </section>
-        <section className="room-card room-invite-card">
+        <section className="room-card room-invite-card" ref={inviteCard} tabIndex={-1} aria-label={canInvite ? "Invite your squad" : "Squad details"}>
           <h2><ShieldCheck size={22}/>{canInvite ? "Invite your squad" : "Squad details"}</h2>
           {canInvite ? <>
             <p>Anyone with the link can join directly. Only send it to people you trust.</p>
@@ -395,6 +411,7 @@ export function TripPanel({ roomId, onClose, onHome, onExplore, user, created, s
           {!room.isOrganiser && <button className="room-secondary room-leave" disabled={busy} onClick={() => setConfirmation({ title: "Leave this trip?", description: "Your seat will close, the old invitation will be revoked, and the squad may need to review its plan.", label: "Leave trip", destructive: true, action: async () => { await api(path + "/leave", {}); onClose(); } })}>Leave trip</button>}
         </section>
           {room.isOrganiser && room.visibility === "public" && <section className="room-card room-join-requests"><div className="room-card-heading"><h2><UserPlus size={21}/> Join applications</h2><span>{pendingRequests.length} pending</span></div>
+            <a className="room-text-button" href={`/find/${encodeURIComponent(roomId)}`}>View public listing <ArrowRight size={17}/></a>
             {pendingRequests.length ? <div className="room-request-list">{pendingRequests.map(request => <div className="room-request" key={request.userId}><Portrait {...request}/><div><strong>{request.name}</strong><small>Applied {dates.format(new Date(request.requestedAt))}</small>
               {request.application && <div className="room-request-application"><p>“{request.application.message}”</p>{(request.application.travelStyle || request.application.origin) && <span>{[request.application.travelStyle && TRAVEL_STYLE_LABELS[request.application.travelStyle], request.application.origin && `Leaving from ${request.application.origin}`].filter(Boolean).join(" · ")}</span>}</div>}
             </div><div className="room-request-actions"><button className="room-secondary" disabled={busy} onClick={() => decideRequest(request.userId, "decline")} aria-label={`Decline ${request.name}`}>Decline</button><button className="room-primary" disabled={busy || !canInvite} onClick={() => decideRequest(request.userId, "approve")} aria-label={`Accept ${request.name}`}><Check size={17}/> Accept</button></div></div>)}</div> : <p>Applications from Find Trips will appear here for you to review.</p>}

@@ -1220,7 +1220,9 @@
   :root:root .trip-room .room-hero h1{font-size:clamp(32px,9.5vw,44px)}
   :root:root .trip-room .hero-postmark{display:none}
   :root:root .trip-room .room-hero-actions{position:absolute;top:12px;right:12px}
-  :root:root .trip-room .room-hero-actions .room-secondary{display:none}
+  :root:root .trip-room .room-hero:has(.room-delete){padding-top:16px}
+  :root:root .trip-room .room-hero-actions:has(.room-delete){position:relative;inset:auto;order:-1;align-self:flex-end;justify-content:flex-end;gap:6px}
+  :root:root .trip-room .room-hero-actions :is(.room-delete,.room-secondary){padding-inline:9px;font-size:14px;gap:5px}
   :root:root .trip-room .room-action.next-action{grid-template-columns:1fr}
   :root:root .trip-room .room-action.next-action > div{padding:18px 18px 15px}
   :root:root .trip-room .room-action.next-action .room-primary{

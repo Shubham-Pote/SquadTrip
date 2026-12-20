@@ -111,7 +111,7 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
           <div className="trip-shortcuts" role="group" aria-label="Quick start">
             <button type="button" onClick={() => { search.reset(); setDestination(""); setTerrainOverride(undefined); }}>Decide together</button>
             <button type="button" onClick={() => setRange(nextWeekend(today))}>Weekend getaway</button>
-            <button type="button" onClick={() => setVisibility("public")}>Find companions</button>
+            <button type="button" aria-pressed={visibility === "public"} onClick={() => setVisibility("public")}>Find companions</button>
           </div>
           <label>Trip name
             <input autoFocus required name="tripName" autoComplete="off" pattern=".*\S.*" maxLength={80} placeholder="e.g. Winter Escape"
@@ -206,12 +206,12 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
             <legend>Visibility</legend>
             <div className="options">
               {(["private", "public"] as const).map(value => <label key={value}>
-                <input type="radio" name="visibility" checked={visibility === value} onChange={() => setVisibility(value)}/>
+                <input type="radio" name="visibility" value={value} checked={visibility === value} onChange={() => setVisibility(value)}/>
                 {value === "private" ? <Lock size={17}/> : <Globe size={17}/>}{value}
               </label>)}
             </div>
             <p>{visibility === "private" ? "Only people with your invitation link can see and join this trip." :
-              "Signed-in travellers can discover this trip and request to join. You'll decide who joins."}</p>
+              "Signed-in travellers can find this trip in Explore. Review their applications in Squad."}</p>
           </fieldset>
           <details className="trip-note">
             <summary>Add a trip description (optional)</summary>
@@ -220,7 +220,7 @@ export function CreateTrip({onExit, initialDestination}: {onExit: (roomId?: stri
             </label>
           </details>
           {error && <p role="alert">{error}</p>}
-          <button className="confirm"><span role="status">{busy ? "Printing ticket…" : "Create trip & invite friends"}</span> <ArrowRight size={20}/></button>
+          <button className="confirm" aria-live="polite"><span>{busy ? "Printing ticket…" : visibility === "public" ? "Create public trip" : "Create trip & invite friends"}</span> <ArrowRight size={20}/></button>
         </fieldset>
       </form>
     </div>

@@ -112,7 +112,6 @@
 .room-invite-card a { display:inline-flex; gap:8px; align-items:center; text-decoration:none; }
 .room-invite-card .room-text-button { min-height:40px; }
 .room-settings { margin-top:22px; border-top:1px solid var(--line); padding-top:12px; }
-.room-settings summary { cursor:pointer; color:var(--room-text-muted); padding-block:8px; }
 .room-action.next-action { margin:0 0 18px; }
 .persona-consent { display:flex; align-items:center; justify-content:center; margin-top:22px; gap:10px; cursor:pointer; }
 .persona-consent input { width:20px; height:20px; accent-color:var(--accent); flex:none; }
