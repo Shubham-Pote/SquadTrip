@@ -1,4 +1,5 @@
 import type { RoomSummary } from "../../Shared/types";
+import { clearToken, getToken } from "./auth";
 
 export const dates = new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
 
@@ -15,9 +16,9 @@ export function isOngoing(startDate: string, endDate: string, today = indiaDay.f
 
 export function nextWeekend(today: Date) {
   const from = new Date(today);
-  from.setDate(from.getDate() + (6 - from.getDay()));
+  from.setDate(from.getDate() + (5 - from.getDay() + 7) % 7);
   const to = new Date(from);
-  to.setDate(to.getDate() + 1);
+  to.setDate(to.getDate() + 3);
   return { from, to };
 }
 
@@ -68,14 +69,14 @@ export function readInvite(link: string, origin: string) {
 
 export async function api<T>(path: string, body?: object, method = body ? "POST" : "GET"): Promise<T> {
   const headers = new Headers();
-  const token = sessionStorage.getItem("squadtrip.demo");
+  const token = getToken();
   if (token && !path.startsWith("/dev/")) headers.set("Authorization", "Bearer " + token);
   if (body) headers.set("Content-Type", "application/json");
   const response = await fetch("/api" + path, {
     method, headers, body: JSON.stringify(body), cache: "no-store",
   });
   if (response.status === 401 && token && !path.startsWith("/dev/")) {
-    sessionStorage.removeItem("squadtrip.demo");
+    clearToken();
     location.reload();
   }
   const data = await response.json().catch(() => null);

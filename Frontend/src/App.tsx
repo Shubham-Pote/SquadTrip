@@ -2,8 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Compass, House, Luggage, Plus, Send, UserRound } from "lucide-react";
 import { ArrowLeft, SignOut } from "./components/TripIcons";
 import { MotionConfig } from "motion/react";
-import type { DevUserView, MeView, RoomSummary, SignInResponse } from "../../Shared/types";
+import { TRAVELLER_PORTRAITS, type DevUserView, type MeView, type RoomSummary, type SignInResponse } from "../../Shared/types";
 import { api, indiaDay, nextAction } from "./home";
+import { cognitoEnabled, completeCognitoSignIn, getToken, setToken, signOut, startCognitoSignIn } from "./auth";
 import { Dashboard } from "./Dashboard";
 import { useAutoRefresh } from "./useAutoRefresh";
 import { TripPanel } from "./TripRoom";
@@ -170,10 +171,7 @@ function Lobby({ user, onUser }: {user: DevUserView; onUser: (user: DevUserView)
       <button className="profile" aria-label={`${user.name}, open profile`} title="My profile" onClick={() => enter("/profile")}>
         <Portrait {...user}/><strong>{user.name}</strong>
       </button>
-      <button className="signout" onClick={() => {
-        sessionStorage.removeItem("squadtrip.demo");
-        location.replace("/");
-      }} aria-label="Sign out"><SignOut size={18}/><span>Sign out</span></button>
+      <button className="signout" onClick={() => signOut()} aria-label="Sign out"><SignOut size={18}/><span>Sign out</span></button>
     </header>
     <div id="page" tabIndex={-1}>
       {unknownPath ? <UnknownPage roomId={invalidRoomId} onHome={() => recover("/")} onExplore={() => recover("/find")}
@@ -199,7 +197,7 @@ function SignInScreen({ accounts, onSignedIn }: { accounts: DevUserView[]; onSig
   const [error, setError] = useState("");
 
   function finish(result: SignInResponse) {
-    sessionStorage.setItem("squadtrip.demo", result.token);
+    setToken(result.token);
     onSignedIn(result.user);
   }
 
@@ -269,6 +267,60 @@ function SignInScreen({ accounts, onSignedIn }: { accounts: DevUserView[]; onSig
   </div>;
 }
 
+function CognitoSignInScreen() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function begin() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try { await startCognitoSignIn(); }
+    catch (e) { setError((e as Error).message); setBusy(false); }
+  }
+
+  return <div className="world">
+    <Brand/>
+    <main className="paper signin passport-desk">
+      <span className="signin-stamp" aria-hidden="true">ADMIT<br/>ONE</span>
+      <span className="kicker">Passport control · welcome back</span>
+      <h1>Sign in to plan</h1>
+      <p className="signin-switch">Use your SquadTrip account to continue.</p>
+      <form className="signin-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void begin(); }}>
+        {error && <p role="alert">{error}</p>}
+        <button className="confirm" disabled={busy}>{busy ? "Opening sign-in…" : "Sign in or create account"}</button>
+      </form>
+    </main>
+  </div>;
+}
+
+let pendingCallbackUser: Promise<DevUserView> | null = null;
+
+/** One exchange per StrictMode double-effect; new Cognito profiles get the name from the ID token. */
+function loadCognitoCallback(): Promise<DevUserView> {
+  pendingCallbackUser ??= (async () => {
+    try {
+      const result = await completeCognitoSignIn(location.search);
+      history.replaceState(null, "", "/");
+      setToken(result.token);
+      let me = await api<MeView>("/me");
+      if (!me.avatarId) {
+        const name = result.name ?? me.name;
+        const avatarId = TRAVELLER_PORTRAITS[[...me.userId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % TRAVELLER_PORTRAITS.length];
+        const profile = await api<DevUserView>("/profile", { name, avatarId }, "PATCH");
+        me = { ...me, ...profile };
+      }
+      return me;
+    } catch (error) {
+      if (location.pathname === "/auth/callback") history.replaceState(null, "", "/");
+      throw error;
+    } finally {
+      pendingCallbackUser = null;
+    }
+  })();
+  return pendingCallbackUser;
+}
+
 export function App() {
   const [user, setUser] = useState<DevUserView>();
   const [accounts, setAccounts] = useState<DevUserView[]>([]);
@@ -278,10 +330,13 @@ export function App() {
   useEffect(() => {
     let active = true;
     async function load() {
-      if (sessionStorage.getItem("squadtrip.demo")) {
+      if (location.pathname === "/auth/callback" && cognitoEnabled) {
+        const me = await loadCognitoCallback();
+        if (active) setUser(me);
+      } else if (getToken()) {
         const me = await api<MeView>("/me");
         if (active) setUser(me);
-      } else {
+      } else if (!cognitoEnabled) {
         const { users } = await api<{users: DevUserView[]}>("/dev/users");
         if (active) setAccounts(users);
       }
@@ -293,8 +348,9 @@ export function App() {
 
   return <MotionConfig reducedMotion="user">
     {user ? <Lobby user={user} onUser={setUser}/> :
-      busy && !accounts.length && !error ? <div className="world"><Brand/><main className="paper signin"><p role="status">Opening SquadTrip…</p></main></div> :
-      error && !accounts.length ? <div className="world"><Brand/><main className="paper signin"><p role="alert">{error}</p><button className="confirm" onClick={() => location.reload()}>Try again</button></main></div> :
+      busy ? <div className="world"><Brand/><main className="paper signin"><p role="status">Opening SquadTrip…</p></main></div> :
+      error ? <div className="world"><Brand/><main className="paper signin"><p role="alert">{error}</p><button className="confirm" onClick={() => location.reload()}>Try again</button></main></div> :
+      cognitoEnabled ? <CognitoSignInScreen/> :
       <SignInScreen accounts={accounts} onSignedIn={setUser}/>}
   </MotionConfig>;
 }

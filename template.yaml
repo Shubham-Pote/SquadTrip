@@ -1,0 +1,179 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SquadTrip API - HTTP API with Cognito JWT authorizer, Node.js 24 Lambda and DynamoDB table
+
+Parameters:
+  CognitoCallbackUrl:
+    Type: String
+    Default: http://localhost:5174/auth/callback
+    Description: Cognito app client callback URL (Amplify URL + /auth/callback)
+  CognitoLogoutUrl:
+    Type: String
+    Default: http://localhost:5174/
+    Description: Cognito app client sign-out URL (Amplify URL + /)
+  AllowedOrigins:
+    Type: String
+    Default: ''
+    Description: Comma-separated extra browser origins allowed by the API (empty when Amplify proxies /api same-origin)
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Architectures:
+      - arm64
+    Timeout: 15
+    MemorySize: 256
+
+Resources:
+  SquadTripData:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  SquadTripUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: squadtrip-users
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Schema:
+        - Name: name
+          AttributeDataType: String
+          Mutable: true
+          Required: true
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: false
+          RequireUppercase: false
+          RequireNumbers: false
+          RequireSymbols: false
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+
+  SquadTripResourceServer:
+    Type: AWS::Cognito::UserPoolResourceServer
+    Properties:
+      Identifier: squadtrip
+      Name: SquadTrip API
+      UserPoolId: !Ref SquadTripUserPool
+      Scopes:
+        - ScopeName: api
+          ScopeDescription: Access the SquadTrip API
+
+  SquadTripUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub 'squadtrip-${AWS::AccountId}'
+      UserPoolId: !Ref SquadTripUserPool
+
+  SquadTripUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: SquadTripResourceServer
+    Properties:
+      ClientName: squadtrip-web
+      UserPoolId: !Ref SquadTripUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      SupportedIdentityProviders:
+        - COGNITO
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows:
+        - code
+      AllowedOAuthScopes:
+        - openid
+        - email
+        - profile
+        - squadtrip/api
+      CallbackURLs:
+        - !Ref CognitoCallbackUrl
+      LogoutURLs:
+        - !Ref CognitoLogoutUrl
+
+  SquadTripHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        MaxAge: 600
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${SquadTripUserPool}'
+              audience:
+                - !Ref SquadTripUserPoolClient
+            AuthorizationScopes:
+              - squadtrip/api
+
+  SquadTripApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/squadtrip-api
+      RetentionInDays: 7
+
+  SquadTripApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: squadtrip-api
+      Handler: lambda.handler
+      CodeUri: Server/dist/
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SquadTripData
+          AUTH_MODE: cognito
+          SQUADTRIP_ALLOWED_ORIGINS: !Ref AllowedOrigins
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SquadTripData
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SquadTripHttpApi
+            Path: /api/{proxy+}
+            Method: ANY
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes:
+                - squadtrip/api
+
+Outputs:
+  ApiUrl:
+    Description: HTTP API base URL
+    Value: !Sub 'https://${SquadTripHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  UserPoolId:
+    Value: !Ref SquadTripUserPool
+  UserPoolClientId:
+    Value: !Ref SquadTripUserPoolClient
+  CognitoDomain:
+    Value: !Sub 'https://squadtrip-${AWS::AccountId}.auth.${AWS::Region}.amazoncognito.com'
+  TableName:
+    Value: !Ref SquadTripData

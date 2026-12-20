@@ -1,0 +1,19 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - export PATH="$HOME/.bun/bin:$PATH" && (command -v bun >/dev/null || curl -fsSL https://bun.sh/install | bash)
+        - export PATH="$HOME/.bun/bin:$PATH" && bun install --frozen-lockfile
+    build:
+      commands:
+        - export PATH="$HOME/.bun/bin:$PATH" && bun run build:frontend
+  artifacts:
+    baseDirectory: Frontend/dist
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - node_modules/**/*
+      - Frontend/node_modules/**/*
+      - Server/node_modules/**/*

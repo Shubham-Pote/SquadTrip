@@ -1,16 +1,21 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Catalogue } from '../../Data/packages';
 import { CATALOGUE } from '../../Data/packages';
-import type { DevTokenClaims } from './auth/tokens';
-import { verifyDevToken } from './auth/tokens';
+import { API_SCOPE, verifyDevToken } from './auth/tokens';
 import { AppError } from './lib/errors';
 import type { LogSink } from './lib/logging';
 import { consoleLogSink } from './lib/logging';
 import { MemoryStore } from './store/MemoryStore';
 import type { Store, StoreClock } from './store/Store';
 
+export type AuthClaims = {
+  sub: string;
+  name: string;
+  scope: string;
+};
+
 export type AppVariables = {
-  claims: DevTokenClaims;
+  claims: AuthClaims;
   userId: string;
   requestId: string;
   operation: string;
@@ -18,7 +23,18 @@ export type AppVariables = {
   revision?: number;
 };
 
-export type AppEnv = { Variables: AppVariables };
+/** In Lambda, @hono/aws-lambda passes the API Gateway HTTP API event as env. */
+export type AppBindings = {
+  requestContext?: {
+    authorizer?: {
+      jwt?: {
+        claims?: Record<string, unknown>;
+      };
+    };
+  };
+};
+
+export type AppEnv = { Bindings: AppBindings; Variables: AppVariables };
 
 export type AppDeps = {
   store: Store;
@@ -28,6 +44,8 @@ export type AppDeps = {
   inviteTtlMs: number;
   catalogue: Catalogue;
   logger: LogSink;
+  authMode: 'dev' | 'cognito';
+  allowedOrigins: string[];
 };
 
 export function resolveDeps(overrides: Partial<AppDeps> = {}): AppDeps {
@@ -40,11 +58,32 @@ export function resolveDeps(overrides: Partial<AppDeps> = {}): AppDeps {
     inviteTtlMs: overrides.inviteTtlMs ?? 24 * 60 * 60 * 1000,
     catalogue: overrides.catalogue ?? CATALOGUE,
     logger: overrides.logger ?? consoleLogSink,
+    authMode: overrides.authMode ?? 'dev',
+    allowedOrigins: overrides.allowedOrigins ?? (process.env.SQUADTRIP_ALLOWED_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
   };
+}
+
+/** API Gateway's Cognito JWT authorizer already verified the token; read its verified claims. */
+function cognitoClaims(c: { env?: AppBindings }): AuthClaims | null {
+  const raw = c.env?.requestContext?.authorizer?.jwt?.claims;
+  if (!raw) return null;
+  const sub = typeof raw.sub === 'string' ? raw.sub : '';
+  const scope = typeof raw.scope === 'string' ? raw.scope : '';
+  if (!sub || !scope.split(' ').includes(API_SCOPE)) return null;
+  const nameClaim = [raw.name, raw.username, raw['cognito:username']].find((value) => typeof value === 'string' && value.trim());
+  return { sub, name: typeof nameClaim === 'string' ? nameClaim.trim() : 'Traveller', scope };
 }
 
 export function requireAuth(deps: AppDeps): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    if (deps.authMode === 'cognito') {
+      const claims = cognitoClaims(c);
+      if (!claims) throw new AppError(401, 'unauthorized', 'Sign in to continue.');
+      c.set('claims', claims);
+      c.set('userId', claims.sub);
+      await next();
+      return;
+    }
     const header = c.req.header('Authorization');
     if (!header || !header.startsWith('Bearer ')) {
       throw new AppError(401, 'unauthorized', 'Sign in to continue.');

@@ -2,7 +2,7 @@
 
 A local-first group trip planner where friends join a room, add private limits, compare feasible trips, approve one plan, and repair it after a budget change, date change, weather disruption or cancellation.
 
-Built for the Winter Hacks two-person playbook (steps 01–11) with the architecture board extras folded in. Runtime is **local-first, playbook-shaped**: same API, data shapes, revision/409 rules, integer-paise money and planner as the planned AWS build, with a dev token shim and a local store. AWS adapters (Cognito, SAM, DynamoDB, Amplify) are the optional deploy pass and are not wired here.
+Built for the Winter Hacks two-person playbook (steps 01–11) with the architecture board extras folded in. Runtime is **local-first, playbook-shaped**: same API, data shapes, revision/409 rules, integer-paise money and planner as the AWS build, with a dev token shim and a local store by default. The AWS deploy pass is wired in code (`DynamoStore`, SAM template, Cognito auth mode, Amplify build spec) and **deployed live in `ap-south-1`** — see [Deploy pass (AWS)](#deploy-pass-aws).
 
 All prices, schedules, routes and disruptions are **fictional seeded samples**. No bookings, payments, live travel/weather APIs or refunds exist.
 
@@ -22,9 +22,10 @@ The frontend proxies `/api/*` to the API on the same `PORT` (default 3001). Over
 Other scripts:
 
 ```bash
-bun test                # 81 domain, API, privacy, log and concurrency tests
+bun test                # 97 domain, API, privacy, log, auth, DynamoStore and concurrency tests
 bun run typecheck       # tsc for Server and Frontend
 bun run build:frontend  # production bundle to Frontend/dist
+bun run build:lambda    # Lambda bundle to Server/dist/lambda.mjs
 bun run dev:server      # API only
 bun run dev:frontend    # frontend only
 ```
@@ -59,20 +60,24 @@ The single frontend lives in `Frontend/` and runs on Bun (`Frontend/src/index.ts
 Data/        packages.ts (5 destination packages + catalogueVersion), users.ts (6 dev accounts), sample.ts (sample scenario)
 Shared/      types.ts (domain + API views), schemas.ts (Zod), dates.ts, money.ts
 Server/src/  app.ts (Hono app factory + logging/error/CORS middleware)
-             lambda.ts (handle(app) stub for the deploy pass), dev.ts (Bun local server)
+             lambda.ts (handle(app) on Node.js 24 Lambda with DynamoStore + authMode from env)
+             dev.ts (Bun local server)
              auth/tokens.ts (dev JWT issuer/verifier)
-             store/Store.ts, MemoryStore.ts, JsonFileStore.ts
+             store/Store.ts, MemoryStore.ts, JsonFileStore.ts, DynamoStore.ts
              algorithms/planner.ts (pure feasibility, split, scoring, repair ranking, schedule)
              lib/projection.ts (shared vs private views, candidate projection, repair diff)
              domain/room.ts (status, archive, member departure mutation)
              routes/ (me, rooms, invites, preferences, preview, proposals, votes, leave, dev)
 Server/test/ auth, rooms, invites, preferences, preview, proposals/votes, repair, concurrency,
-             money, itinerary/logs, public trips, helpers
+             money, itinerary/logs, public trips, accounts, dynamo, cognito-auth, helpers
 Frontend/    Bun dev server + React 19 + TypeScript + Tailwind CSS 4 + Radix primitives
              src/index.ts (serves the app on 5174 and proxies /api/* to the API)
              src/App.tsx (sign-in, lobby, client routing), CreateTrip, JoinTrip, FindTrips,
                      Profile, TripRoom, TripPreferences, TripPlans, home.ts (API helper)
-             src/home.test.ts, per-page CSS and bundled illustrated artwork
+             src/auth.ts (PKCE hosted Cognito login for the deployed build; dev keeps the shim)
+             src/home.test.ts, src/auth.test.ts, per-page CSS and bundled illustrated artwork
+template.yaml (SAM: HTTP API + JWT authorizer + Cognito + Lambda + DynamoDB + log retention)
+amplify.yml   (Amplify build spec: installs Bun, builds Frontend/dist)
 ```
 
 Rules kept from the plan:
@@ -81,7 +86,7 @@ Rules kept from the plan:
 - One `Store` interface; `updateRoom(roomId, expectedRevision, mutator)` is the single conditional write. `MemoryStore` checks, mutates and commits synchronously; `JsonFileStore` serializes writes through one queue and persists via temp-file + rename; a throwing mutator leaves stored state untouched. Store-level tests prove exactly one of two same-revision writes succeeds on both stores.
 - `GET /rooms/:id` is a shared projection only. Personal data never passes through it. `GET /rooms/:id/me` and preview responses include only the caller's own estimate and are sent with `Cache-Control: no-store` (all `/api` responses are `no-store`).
 - Server code uses only standard Node/Web APIs (`node:crypto`, `node:fs`) plus Hono/Zod; no Bun-only APIs in `Server/src`.
-- `Server/src` is bundled for Lambda later via `esbuild`; `lambda.ts` currently uses `JsonFileStore` only as a stub.
+- `Server/src` is bundled for Lambda via `bun run build:lambda`; `lambda.ts` uses `DynamoStore` and sets `authMode: 'cognito'` from `AUTH_MODE`, refusing to start on Lambda without Cognito mode so dev routes never deploy.
 
 ### Design choices worth knowing
 
@@ -193,7 +198,7 @@ You can also demo through the UI: `bun run dev`, create a room as Rahul, invite 
 
 ## Tests
 
-`bun test` currently runs **81 tests / 2380 assertions across 13 files**:
+`bun test` currently runs **97 tests / 2503 assertions across 16 files**:
 
 | File | Covers |
 |---|---|
@@ -209,7 +214,10 @@ You can also demo through the UI: `bun run dev`, create a room as Rahul, invite 
 | `itinerary-logs.test.ts` | two-account shared/personal views, no cross-budget leakage, token expiry on read, log field whitelist and sanitisation, request-id header match |
 | `accounts.test.ts` | register/sign-in, unique and reserved usernames, wrong credentials, hashed passwords and JSON-file persistence, travel personas in shared views |
 | `public-trips.test.ts` | public trip listing and details, safe public projection, join applications (required message, organiser-only visibility, decline, capacity race) |
+| `dynamo.test.ts` | DynamoStore conditional writes and same-revision race, mutator throw, delete tombstone, profile/account isolation, paginated room listing |
+| `cognito-auth.test.ts` | Cognito mode hides dev/account routes, reads verified API Gateway authorizer claims, rejects missing sub/scope, persists profile patches |
 | `Frontend/src/home.test.ts` | local date formatting and invitation link parsing |
+| `Frontend/src/auth.test.ts` | Cognito PKCE authorize URL, state check, code exchange, token storage and sign-out URL |
 
 ## Credits and AI disclosures
 
@@ -219,10 +227,52 @@ You can also demo through the UI: `bun run dev`, create a room as Rahul, invite 
 - **AI disclosure:** the code, tests, seeded catalogue numbers and this README were generated by an AI coding agent (OpenCode with DeepSeek V4.1 Flash Fast) in a single build session from the playbook and plan, with automated tests and live browser verification in Brave. No human wrote or reviewed the implementation line by line in this session. All prices/data are fictional and need human review before any public demo or deploy. Do not present the AI-generated code as hand-written.
 - No paid APIs, external datasets, maps, Bedrock, live fares, payments or booking integrations are used.
 
+## Deploy pass (AWS)
+
+Deployed live on **20 Dec 2026** in account `976223243025` (`ap-south-1`), created through AWS API calls (boto3), not as a CloudFormation stack:
+
+- **Frontend (Amplify Hosting, manual deploy):** https://main.d3tcrmqkv3uouo.amplifyapp.com — SPA and `/api/<*>` → API Gateway rewrites; `SQUADTRIP_COGNITO_DOMAIN` and `SQUADTRIP_COGNITO_CLIENT_ID` inlined at build time.
+- **API:** https://w1gat3f1hl.execute-api.ap-south-1.amazonaws.com — HTTP API `squadtrip-api`, Cognito JWT authorizer requiring `squadtrip/api`, route `ANY /api/{proxy+}`.
+- **Lambda:** `squadtrip-api` (Node.js 24, arm64, 256 MB); **DynamoDB:** `squadtrip`; **Logs:** `/aws/lambda/squadtrip-api`, 7-day retention.
+- **Cognito:** pool `ap-south-1_UluTD8zEn`, public SPA client `46uro8c5digif7ucvm43jqltbt` (auth code + PKCE), hosted domain `https://squadtrip-976223243025.auth.ap-south-1.amazoncognito.com`.
+- **Budget alert:** `squadtrip-monthly`, $5/month with email alerts.
+- **Demo users** (admin-confirmed): `jayeshpatil9028+demo1@gmail.com` and `jayeshpatil9028+demo2@gmail.com`.
+- **Artifact bucket:** `squadtrip-artifacts-976223243025` (Lambda zip).
+
+Live smoke test in Brave (hosted login via Cognito for both demo users): profile init/edit persisted in DynamoDB → create trip (`AWS Explorer`, 2 travellers) → invitation link → second account invitation preview and join → 7-question preferences quiz for both members → plan comparison (Mussoorie) → organiser proposal → both approvals → confirmed itinerary, personal journey/cost, packing checklist → budget edit reopening review → weather what-if preview (read-only) → second member leave → organiser delete trip → sign-out. Unauthenticated API calls returned `401`; no `internal_error` log events. `template.yaml` and `amplify.yml` remain the repeatable infrastructure-as-code path but are not the source of record for the live resources; the live Amplify app is manual-deploy (no Git auto-build). The table below describes both the code and the setup:
+
+| Piece | In repo | Account-side setup still needed |
+|---|---|---|
+| **DynamoDB** | `Server/src/store/DynamoStore.ts`: single table `pk`/`sk` (rooms `ROOM`/roomId, profiles `PROFILE`/userId, accounts `ACCOUNT`/username, deleted-room tombstones), one conditional `PutItem` per room write, strongly consistent reads | Table created by `template.yaml` (on-demand billing) |
+| **Lambda** | `Server/src/lambda.ts` + `bun run build:lambda` → `Server/dist/lambda.mjs` (Node ESM bundle, AWS SDK bundled). `AUTH_MODE=cognito` keeps the dev shim out; Lambda refuses to boot in dev mode | Role/function created by `template.yaml` (Node.js 24, arm64, 256 MB, 15 s) |
+| **Cognito** | Frontend `src/auth.ts` does hosted UI authorization code + PKCE (no client secret), stores the access token in per-tab `sessionStorage`, initialises the profile name from the ID token once, and signs out through Cognito `/logout`. Server `requireAuth` reads API Gateway's verified JWT claims (`sub`, `scope`) and requires `squadtrip/api` | User pool (email sign-in, required `name`, email verification), resource server scope `squadtrip.api` → `squadtrip/api`, public app client with auth-code flow, hosted domain prefix `squadtrip-<accountId>` created by `template.yaml` |
+| **API Gateway (HTTP API)** | Default-deny Cognito JWT authorizer (issuer from pool + client audience + `squadtrip/api` scope) on `ANY /api/{proxy+}`; CORS enabled for same-origin proxy use | Created by `template.yaml` |
+| **Amplify Hosting** | `amplify.yml` installs Bun, runs `bun install --frozen-lockfile` and `bun run build:frontend`, publishes `Frontend/dist` | Connect GitHub repo/branch; set build env vars `SQUADTRIP_COGNITO_DOMAIN` (stack output) and `SQUADTRIP_COGNITO_CLIENT_ID`; add rewrite rules below |
+| **CloudWatch Logs** | Existing sanitised JSON logger goes to stdout | `/aws/lambda/squadtrip-api` log group with 7-day retention from `template.yaml` |
+
+Deploy order:
+1. Create an **AWS Budgets** cost budget with an email alert (billing console) **before** deploying anything.
+2. Build the Lambda bundle: `bun run build:lambda`. Install AWS CLI v2 + SAM CLI if needed.
+3. Deploy the stack (temporary localhost callbacks until Amplify exists):
+   `sam build --template-file template.yaml && sam deploy --guided --stack-name squadtrip --region ap-south-1`
+4. Create the Amplify app for this repo/branch using `amplify.yml`; set `SQUADTRIP_COGNITO_DOMAIN` = `CognitoDomain` output and `SQUADTRIP_COGNITO_CLIENT_ID` = `UserPoolClientId` output. Add rewrite rules:
+   - `/api/<*>` → `<ApiUrl>/api/<*>` — **Rewrite (200)** reverse proxy to the HTTP API.
+   - SPA fallback: `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json)$)([^.]+$)/>` → `/index.html` — **Rewrite (200)**.
+5. Update the stack with the Amplify URLs:
+   `sam deploy --stack-name squadtrip --parameter-overrides CognitoCallbackUrl=https://main.<amplify-id>.amplifyapp.com/auth/callback CognitoLogoutUrl=https://main.<amplify-id>.amplifyapp.com/`
+6. Open the Amplify URL in two browsers/tabs; sign up with real email addresses (Cognito's default sender verifies email and is limited to 50 emails/day). Each tab keeps its own token in `sessionStorage`, so two accounts can run the full journey.
+
+Notes:
+- Local `bun run dev` is unchanged (dev shim, local JSON store). In Cognito mode, `/api/dev/*` and `/api/auth/*` are not registered at all.
+- `SQUADTRIP_ALLOWED_ORIGINS` (comma-separated) is optional; Amplify's `/api` rewrite keeps browser calls same-origin, and API Gateway CORS handles preflights. Set it only if the browser calls the execute-api URL directly.
+- No SES, SQS, Secrets Manager, Route 53, WAF, Bedrock or custom domain are used. Cognito's pricing tier must include managed login/OAuth; check current tier rules in the console before creating the pool.
+
 ## Known limits (v1 local release pass)
 
-- No real AWS deployment; `lambda.ts` is a deploy-shaped stub that still uses the local JSON-file store. A DynamoDB `DynamoStore`, SAM template, Cognito hosted login and Amplify config remain for the deploy pass.
-- `JsonFileStore` serializes concurrent writes within one process only; it is not safe against multiple server processes writing the same file. Deploy uses DynamoDB conditional writes instead.
+- The live AWS deployment exists (see [Deploy pass (AWS)](#deploy-pass-aws)), but it was created via AWS API calls rather than `sam deploy`. `template.yaml` is not yet the stack of record for those resources, and the live Amplify app is manual-deploy: frontend changes need a rebuild + manual deployment (or connect the repo to `amplify.yml`).
+- Live verification covered the two-account journey through confirmed agreement, itinerary, packing list, budget review, weather what-if, leave and delete. Not yet exercised live: a successful repaired re-agreement after budget/cancellation (lowered budgets on this 2-traveller window returned no fit), dates repair, public trip applications, and the original 6-person sample walkthrough.
+- Local `bun run dev` still uses `JsonFileStore`/MemoryStore and the dev token shim; `JsonFileStore` serializes concurrent writes within one process only. Deployed Lambda uses `DynamoStore` conditional writes instead.
+- In Cognito mode there is no refresh-token flow: access tokens last 1 hour, then the next 401 clears the tab token and shows the sign-in button again.
 - No websockets/push. Other browsers update on refresh, window focus or navigating back to the room.
 - Room date window itself cannot be edited after creation; dates repair is previewed via `kind: dates` and persisted through each member's private date limits via `PUT /rooms/:id/me`.
 - No ownership transfer; organiser cannot leave while a vote/agreement/review is active and cannot remove themselves. A room left without members would have no organiser.

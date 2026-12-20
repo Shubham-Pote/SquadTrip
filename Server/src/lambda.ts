@@ -1,9 +1,14 @@
 import { handle } from '@hono/aws-lambda';
-import { fileURLToPath } from 'node:url';
 import { createApp } from './app';
-import { JsonFileStore } from './store/JsonFileStore';
+import { DynamoStore } from './store/DynamoStore';
 
-// shortcut: Lambda uses the JSON-file store until the deploy pass adds DynamoStore; replace before deploying.
-const dataFile = process.env.SQUADTRIP_DATA_FILE ?? fileURLToPath(new URL('../.data/db.json', import.meta.url));
-export const app = createApp({ store: new JsonFileStore(dataFile) });
+const authMode = process.env.AUTH_MODE === 'cognito' ? 'cognito' : 'dev';
+if (process.env.AWS_LAMBDA_FUNCTION_NAME && authMode !== 'cognito') {
+  throw new Error('AUTH_MODE must be cognito when running on Lambda (dev sign-in shim must not be exposed).');
+}
+
+export const app = createApp({
+  store: new DynamoStore({ tableName: process.env.TABLE_NAME ?? 'squadtrip' }),
+  authMode,
+});
 export const handler = handle(app);

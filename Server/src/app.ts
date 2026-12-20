@@ -62,8 +62,9 @@ function deriveOperation(method: string, path: string): string {
   return 'notFound';
 }
 
-function isLocalOrigin(origin: string | undefined): string | undefined {
+function isAllowedOrigin(origin: string | undefined, allowedOrigins: string[]): string | undefined {
   if (!origin) return undefined;
+  if (allowedOrigins.includes(origin)) return origin;
   try {
     const url = new URL(origin);
     return url.hostname === 'localhost' || url.hostname === '127.0.0.1' ? origin : undefined;
@@ -122,15 +123,17 @@ export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
   app.use(
     '/api/*',
     cors({
-      origin: (origin) => isLocalOrigin(origin),
+      origin: (origin) => isAllowedOrigin(origin, deps.allowedOrigins),
       allowHeaders: ['Authorization', 'Content-Type'],
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       exposeHeaders: ['X-Request-Id'],
     }),
   );
 
-  registerDevRoutes(app, deps);
-  registerAccountRoutes(app, deps);
+  if (deps.authMode === 'dev') {
+    registerDevRoutes(app, deps);
+    registerAccountRoutes(app, deps);
+  }
 
   const api = new Hono<AppEnv>();
   api.use('*', requireAuth(deps));
