@@ -4,7 +4,7 @@ SquadTrip handles private trip preferences, personal budgets, member access and 
 
 ## Report a vulnerability
 
-If private vulnerability reporting is available, open the repository's [security advisories page](https://github.com/Shubham-Pote/SquadTrip/security/advisories) and select **Report a vulnerability**. If the option is unavailable, contact a maintainer privately or open a public issue asking for a private security contact without describing the vulnerability.
+Private vulnerability reporting is enabled for SquadTrip. Open the [security advisories page](https://github.com/Shubham-Pote/SquadTrip/security/advisories) and select **Report a vulnerability** to report a concern directly to the maintainers. For forks where private reporting is unavailable, contact a maintainer privately or open a public issue asking for a private security contact without describing the vulnerability.
 
 Please include the affected commit or version, affected endpoint or feature, reproducible steps using test data and an explanation of the potential impact. Screenshots and logs should redact credentials, tokens, invite secrets and other travellers' information.
 

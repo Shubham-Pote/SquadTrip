@@ -4,6 +4,8 @@
 
 **Good trips start with a plan everyone can agree on.**
 
+[![CI](https://github.com/Shubham-Pote/SquadTrip/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Shubham-Pote/SquadTrip/actions/workflows/ci.yml)
+
 An illustrated group travel planner for friends with different budgets, schedules and ideas about the perfect getaway.
 
 [Live demo](https://main.d3tcrmqkv3uouo.amplifyapp.com/) · [Quick start](#run-it-locally) · [Project guide](Docs/SquadTrip_Detailed_Project_Guide.pdf) · [Contributing](CONTRIBUTING.md)
