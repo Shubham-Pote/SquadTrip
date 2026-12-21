@@ -5,8 +5,14 @@ Server/.data/
 *.log
 .audit/
 
+# Local environment configuration and secrets.
+.env
+.env.*
+!.env.example
+
 # Local working notes, design specifications and review artifacts.
 /.agents/
 /Docs/*
 !/Docs/SquadTrip_Detailed_Project_Guide.pdf
+!/Docs/Technical_Reference.md
 /SquadTrip_Two_Person_Playbook.pdf
